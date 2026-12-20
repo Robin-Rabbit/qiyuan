@@ -997,7 +997,7 @@ function pageBookmarkEdit(s, id) {
     onAction: () => {
       const q = $('#bQ', page).value.trim(), a = $('#bA', page).value.trim();
       if (!q || !a) { toast('问题和结论都不能为空', false); return; }
-      b.question = q; b.answer = a; b.type = $('#bType', page).value;
+      b.question = q; b.answer = a; b.type = $('#bType', page).value; b.manual = true;
       saveDB(); close(); renderRight(); toast('书签已修正');
     }
   });
@@ -1245,6 +1245,25 @@ function cardFromPreset(p) {
     { id: uid('npc'), evolutionVersion: 1, lastEvolutionAt: '' }));
   return worldCardForExport({ world, player, npcs, createdAt: nowTs() });
 }
+/** 旧版内置九州卡仍使用江砚时，升级为当前预设角色；用户已改角色则不覆盖。 */
+function syncBuiltinPresetCard() {
+  const p = PRESETS[0];
+  if (!p) return false;
+  const card = cardFromPreset(p);
+  let changed = false;
+  (DB.cards || []).forEach(rec => {
+    const c = rec.card || {};
+    if (c.name === p.name && c.protagonist && c.protagonist.name === '江砚') {
+      rec.card = JSON.parse(JSON.stringify(card));
+      rec.cardId = cardContentId(rec.card);
+      rec.source = 'preset';
+      rec.updatedAt = nowTs();
+      changed = true;
+    }
+  });
+  if (changed) saveDB();
+  return changed;
+}
 function seedPresetCards() {
   if (DB.presetsSeeded) return false;
   DB.presetsSeeded = true;
@@ -1267,6 +1286,7 @@ function seedPresetCards() {
 /** 旧数据升级：给已有的实例补一张世界卡，但不覆盖用户已删除的卡。 */
 function migrateCards() {
   seedPresetCards();
+  syncBuiltinPresetCard();
   let changed = false;
   // 旧版可能把剧情阶段写进了世界卡；载入后统一剥离，阶段只保留在各个实例里。
   (DB.cards || []).forEach(c => {
@@ -2469,6 +2489,7 @@ function pageStoryPlan(s, opt) {
     }
     const dt = e.target.closest('[data-stage-detail]');
     if (dt) {
+      if (STORY_PLAN_STATE.busy) return;
       try {
         STORY_PLAN_STATE.msg = '正在细化…'; STORY_PLAN_STATE.busy = true; draw();
         await detailStage(s, dt.dataset.stageDetail);
@@ -2714,11 +2735,14 @@ function pageStory(s) {
     if (ed) { pageStageEdit(s, ed.dataset.stageEdit, draw); return; }
     const dt = e.target.closest('[data-stage-detail]');
     if (dt) {
+      if (s._detailBusy) { toast('正在细化…'); return; }
+      s._detailBusy = true;
       try {
         toast('正在细化…');
         await detailStage(s, dt.dataset.stageDetail);
         saveDB(); draw(); toast('已细化');
       } catch (err) { toast('细化失败：' + err.message, false); }
+      finally { s._detailBusy = false; }
       return;
     }
     if (e.target.closest('#storyReplan')) {
@@ -3205,7 +3229,7 @@ function bindUI() {
     const s = activeStory();
     if (document.hidden) {
       if (s) {
-        if (hasOwnLLM('memory', s)) refreshBookmarksLLM(s).catch(() => { });
+        if (hasOwnLLM('memory', s)) refreshBookmarksLLM(s, { silent: true }).catch(() => { });
         else consolidateLocal(s, true);
         saveNow();
       }
@@ -3729,6 +3753,7 @@ function boot() {
   }
   encryptStoredSecrets();
   seedPresetCards();
+  syncBuiltinPresetCard();
   applyBg();
   syncCharacterAges(activeStory());
   renderAll();

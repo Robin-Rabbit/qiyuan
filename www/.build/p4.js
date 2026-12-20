@@ -184,18 +184,12 @@ function addressedNames(s, text) {
   const t = String(text || '');
   return (s.npcs || []).filter(n => n.name && t.includes(n.name));
 }
-/* 玩家点名的已建档 NPC：位置未知时对齐到玩家所在地；不创建任何新角色 */
+/* 玩家点名的已建档 NPC：只返回确实已在玩家所在地的角色，绝不因被提及而传送。 */
 function ensureAddressedNPCs(s, text) {
   const here = s.player.currentLocation || '';
-  const out = [];
-  for (const n of addressedNames(s, text)) {
-    if (!n.currentLocation || isPlaceholderLocation(s, n.currentLocation) || sameLocation(n.currentLocation, here)) {
-      if (here && !sameLocation(n.currentLocation, here)) n.currentLocation = here;
-      out.push(n);
-    }
-  }
-  if (out.length) saveDB();
-  return out.filter(Boolean);
+  if (!here) return [];
+  return addressedNames(s, text).filter(n =>
+    n.currentLocation && !isPlaceholderLocation(s, n.currentLocation) && sameLocation(n.currentLocation, here));
 }
 
 /* ---------------- 世界法则一致性 ----------------
@@ -269,8 +263,8 @@ function canInteract(s) {
 function hasAnyLLM(s) { return hasLLM('tiandao', s); }
 
 /* ---------------- 单条 NPC 推理 ---------------- */
-async function inferNPC(s, npc, actionText) {
-  const sys = npcSystemPrompt(s, npc, actionText);
+async function inferNPC(s, npc, actionText, peerReactions) {
+  const sys = npcSystemPrompt(s, npc, actionText, peerReactions);
   if (!hasLLM('character', s)) {
     return {
       id: npc.id, name: npc.name,
@@ -279,36 +273,48 @@ async function inferNPC(s, npc, actionText) {
       environment: '', moved: false, location: ''
     };
   }
-  try {
-    const res = await llmChat([
-      { role: 'system', content: sys },
-      { role: 'user', content: `请以 ${npc.name} 的身份回应玩家的行动，只输出 JSON。` }
-    ], { kind: 'character', story: s, maxTokens: 520, temperature: 0.82, stream: false });
-    const j = extractJSON(res.text);
-    if (!j || typeof j !== 'object') throw new Error('bad json');
-    return {
-      id: npc.id, name: npc.name,
-      thought: String(j.thought || ''), speech: String(j.speech || ''),
-      action: String(j.action || ''), environment: String(j.environment || ''),
-      moved: !!j.moved, location: String(j.location || '')
-    };
-  } catch (e) {
-    return {
-      id: npc.id, name: npc.name, thought: '（模型未能给出有效反应）',
-      speech: '', action: `${npc.name}沉默了一瞬。`, environment: '', moved: false, location: ''
-    };
+  let lastErr = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await llmChat([
+        { role: 'system', content: sys },
+        { role: 'user', content: `请以 ${npc.name} 的身份回应玩家的行动，只输出 JSON。` }
+      ], { kind: 'character', story: s, maxTokens: 520, temperature: attempt ? 0.6 : 0.82, stream: false });
+      const j = extractJSON(res.text);
+      if (!j || typeof j !== 'object') throw new Error('bad json');
+      return {
+        id: npc.id, name: npc.name,
+        thought: String(j.thought || ''), speech: String(j.speech || ''),
+        action: String(j.action || ''), environment: String(j.environment || ''),
+        moved: !!j.moved, location: String(j.location || '')
+      };
+    } catch (e) {
+      if (/aborted|abort/i.test(String((e && e.message) || e))) throw e;
+      lastErr = String((e && e.message) || e);
+      if (dbgEnabled()) dbgLog({ type: 'npc_error', storyId: s.id, npc: npc.name, attempt: attempt + 1, err: dbgRedact(lastErr, 160) });
+    }
   }
+  if (dbgEnabled()) dbgLog({ type: 'npc_fallback', storyId: s.id, npc: npc.name, err: dbgRedact(lastErr, 160) });
+  return {
+    id: npc.id, name: npc.name, thought: '（模型未能给出有效反应）',
+    speech: '', action: `${npc.name}沉默了一瞬。`, environment: '', moved: false, location: ''
+  };
 }
-function arbitrate(reactions) {
-  // 规则裁决：同一场景内出现直接争夺/攻击时，按角色能力描述与随机先后裁一次
+function arbitrate(reactions, story) {
+  // 规则裁决：同一场景内出现直接争夺/攻击时，按角色能力描述与稳定顺序裁一次（不在比较器里掷骰或读全局）。
+  const s = story || null;
   const conflictWords = /抢|夺|扑|刺|斩|抓|撞|推开|按住/;
-  const clash = reactions.filter(r => conflictWords.test(r.action || ''));
+  const clash = (reactions || []).filter(r => conflictWords.test(r.action || ''));
   if (clash.length < 2) return reactions;
+  const orderOf = r => Math.max(0, (reactions || []).indexOf(r));
+  const abilityScore = r => {
+    const c = s ? characterById(s, r.id) : null;
+    return /刀|剑|武|快|力|杀/.test((c && (c.abilities || '')) || '') ? 1 : 0;
+  };
   const ordered = reactions.slice().sort((a, b) => {
-    const ca = characterById(activeStory(), a.id), cb = characterById(activeStory(), b.id);
-    const sa = /刀|剑|武|快|力|杀/.test((ca && (ca.abilities || '')) || '') ? 1 : 0;
-    const sb = /刀|剑|武|快|力|杀/.test((cb && (cb.abilities || '')) || '') ? 1 : 0;
-    return (sb - sa) || Math.random() - .5;
+    const diff = abilityScore(b) - abilityScore(a);
+    if (diff) return diff;
+    return (orderOf(a) - orderOf(b)) || String(a.id || '').localeCompare(String(b.id || ''));
   });
   ordered.forEach((r, i) => {
     if (i === 0) r.action = (r.action || '') + '（先一步得手）';
@@ -343,46 +349,76 @@ async function soloNarrative(s, actionText, msg) {
 }
 
 /* ---------------- 记忆写入 ---------------- */
-function localMemories(s, narrative, actionText, participants, roundId) {
+function localMemories(s, narrative, actionText, participants, roundId, opt) {
+  const o = opt || {};
   const loc = s.player.currentLocation || '';
   const names = participants.map(p => charName(s, p));
   const imp = /死|杀|血|断|毁|真相|秘密|突破|背叛|盟|宣战|陨落|成神|大火|爆炸/.test(narrative + actionText) ? 8
     : (/攻击|逃|救|告白|决裂|受伤|追|藏/.test(narrative + actionText) ? 6 : 4);
-  const summary = `${s.player.name}：${clampText(actionText.replace(/\s+/g, ' '), 48)}。${clampText(narrative.replace(/\s+/g, ' '), 70)}`;
+  const actionShort = clampText(actionText.replace(/\s+/g, ' '), 48);
+  const narrShort = clampText(narrative.replace(/\s+/g, ' '), 70);
   const out = [];
   for (const p of participants) {
+    const isPlayer = p === 'player';
+    const me = isPlayer ? (s.player.name || '你') : charName(s, p);
+    const others = names.filter(n => n !== me).join('、');
+    // 兜底按角色视角分别写：玩家记住自己的行动与见闻，NPC 记住自己亲历的片段，避免全场同一句话。
+    const event = isPlayer
+      ? `你（${me}）：${actionShort}。${narrShort}`
+      : `你（${me}）当时在场${others ? '，与' + others + '同处一地' : ''}：${s.player.name}${actionShort}；你亲历的经过：${narrShort}`;
     out.push({
-      charId: p, type: 'episodic', time: s.instance.currentTime, location: loc,
-      people: names.filter(n => n !== charName(s, p)), event: summary,
+      charId: p, type: 'episodic', time: s.instance.currentTime, location: o.location || loc,
+      people: names.filter(n => n !== me), event: event.slice(0, 220),
       importance: imp, roundId, stageId: storyModeOn(s) ? s.story.stageId : ''
     });
   }
   return out;
 }
-async function extractMemories(s, narrative, actionText, participants, roundId, token) {
+function resolveMemorySubject(s, rawSubject) {
+  const subj = String(rawSubject == null ? '' : rawSubject).trim();
+  if (!subj) return '';
+  if (subj === 'player' || subj === '玩家' || subj === s.player.name) return 'player';
+  const npc = s.npcs.find(n => n.id === subj || n.name === subj);
+  return npc ? npc.id : '';
+}
+async function extractMemories(s, narrative, actionText, participants, roundId, token, opt) {
+  const o = opt || {};
+  const noPlayer = !!o.noPlayer;
+  const participantsForPrompt = noPlayer ? participants.filter(p => p !== 'player') : participants;
   let mems = [];
+  let modelOk = false;
   if (hasOwnLLM('memory', s)) {
     try {
-      const p = memoryExtractPrompt(s, narrative, actionText, participants);
-      const res = await llmChat([
+      const p = memoryExtractPrompt(s, narrative, actionText, participantsForPrompt, { noPlayer });
+      const res = await withTimeout(llmChat([
         { role: 'system', content: p.system },
         { role: 'user', content: p.user }
-      ], { kind: 'memory', story: s, maxTokens: 700, temperature: 0.4, stream: false });
+      ], { kind: 'memory', story: s, maxTokens: 700, temperature: 0.4, stream: false }), 15000, '记忆提取超时');
       const arr = extractJSON(res.text);
       if (Array.isArray(arr)) {
-        mems = arr.filter(x => x && x.subject && x.event).slice(0, 4).map(x => ({
-          charId: x.subject === 'player' ? 'player' : (s.npcs.some(n => n.id === x.subject || n.name === x.subject) ? (s.npcs.find(n => n.id === x.subject || n.name === x.subject) || {}).id : 'player'),
-          type: 'episodic', time: x.time || s.instance.currentTime, location: x.location || s.player.currentLocation || '',
-          people: Array.isArray(x.people) ? x.people : [], event: String(x.event).slice(0, 220),
-          importance: Math.max(1, Math.min(10, parseInt(x.importance, 10) || 5)), roundId,
-          stageId: storyModeOn(s) ? s.story.stageId : ''
-        }));
+        modelOk = true;
+        mems = arr.map(x => {
+          if (!x || !x.event) return null;
+          const charId = resolveMemorySubject(s, x.subject);
+          if (!charId) return null;
+          if (noPlayer && charId === 'player') return null;
+          return {
+            charId, type: 'episodic', time: x.time || s.instance.currentTime, location: x.location || s.player.currentLocation || '',
+            people: Array.isArray(x.people) ? x.people : [], event: String(x.event).slice(0, 220),
+            importance: Math.max(1, Math.min(10, parseInt(x.importance, 10) || 5)), roundId,
+            stageId: storyModeOn(s) ? s.story.stageId : ''
+          };
+        }).filter(Boolean).slice(0, 4);
       }
     } catch (e) { }
   }
   const alive = () => (!roundId || s.messages.some(m => m.roundId === roundId)) && (!token || s.messages.some(m => m.id === token));
   if (!alive()) return [];
-  if (!mems.length) mems = localMemories(s, narrative, actionText, participants, roundId);
+  if (!modelOk) {
+    mems = typeof o.local === 'function'
+      ? o.local()
+      : localMemories(s, narrative, actionText, participants, roundId);
+  }
   if (!alive()) return [];
   mems.forEach(m => addMemory(s, m));
   return mems;
@@ -391,10 +427,10 @@ async function judgeSignificance(s, narrative, kind, roundId) {
   if (!hasLLM('tiandao', s)) return null;
   try {
     const p = significancePrompt(s, narrative, kind);
-    const res = await llmChat([
+    const res = await withTimeout(llmChat([
       { role: 'system', content: p.system },
       { role: 'user', content: p.user }
-    ], { kind: 'tiandao', story: s, maxTokens: 220, temperature: 0.2, stream: false });
+    ], { kind: 'tiandao', story: s, maxTokens: 220, temperature: 0.2, stream: false }), 20000, '世界事件判定超时');
     const j = extractJSON(res.text);
     if (!j || !j.significant) return null;
     const people = Array.isArray(j.people) && j.people.length
@@ -417,8 +453,12 @@ async function maybeEvolve(s, participants, roundId) {
     const high = memoriesOf(s, id).filter(m => m.importance >= 7);
     if (high.length < 5) continue;
     if (!hasLLM('character', s)) continue;
+    // 只有自上次评估后出现了新的高重要性记忆才再次评估，避免同一批记忆反复触发。
+    const latestTs = high.reduce((mx, m) => Math.max(mx, Number(m.ts) || 0), 0);
+    if (c.lastEvalMemoryTs != null && latestTs <= c.lastEvalMemoryTs) continue;
     if (c.lastEvalAt && nowTs() - c.lastEvalAt < 10 * 60 * 1000) continue;
     c.lastEvalAt = nowTs();
+    c.lastEvalMemoryTs = latestTs;
     try {
       const p = evolutionPrompt(s, c, id);
       const res = await llmChat([
@@ -427,20 +467,23 @@ async function maybeEvolve(s, participants, roundId) {
       ], { kind: 'character', story: s, maxTokens: 420, temperature: 0.4, stream: false });
       const j = extractJSON(res.text);
       if (!j || !j.should_evolve) continue;
-      const before = { personality: c.personality, currentGoal: c.currentGoal, emotion: c.emotion, beliefs: c.beliefs, abilities: c.abilities };
+      const before = { personality: c.personality, currentGoal: c.currentGoal, emotion: c.emotion, beliefs: c.beliefs, abilities: c.abilities, relationships: c.relationships };
       if (j.personality_change) c.personality = j.personality_change;
       if (j.goal_change) c.currentGoal = j.goal_change;
       if (j.emotion) c.emotion = j.emotion;
       if (j.belief_change) c.beliefs = j.belief_change;
       if (j.abilities_change) c.abilities = j.abilities_change;
       if (j.relationships_change) c.relationships = j.relationships_change;
-      let traitId = '';
-      if (j.appearance_change) traitId = addCharacterTrait(s, c, 'appearance', j.appearance_change, roundId) || '';
+      const traitIds = [];
+      if (j.appearance_change) {
+        const tid = addCharacterTrait(s, c, 'appearance', j.appearance_change, roundId);
+        if (tid) traitIds.push(tid);
+      }
       if (j.habit_change) {
         const lastMins = c.lastHabitAt ? worldMinutesBetween(c.lastHabitAt, s.instance.currentTime) : Infinity;
         if (lastMins >= 43200) {
           const hid = addCharacterTrait(s, c, 'habit', j.habit_change, roundId);
-          if (hid) { traitId = hid; c.lastHabitAt = s.instance.currentTime; }
+          if (hid) { traitIds.push(hid); c.lastHabitAt = s.instance.currentTime; }
         }
       }
       c.evolutionVersion = (c.evolutionVersion || 1) + 1;
@@ -448,7 +491,7 @@ async function maybeEvolve(s, participants, roundId) {
       s.evolutions.unshift({
         id: uid('evo'), npcId: id, name: c.name, time: s.instance.currentTime,
         changeType: j.change_type || 'personality', description: clampText(j.description || '', 160),
-        trigger: clampText(j.trigger_reason || '', 120), traitId,
+        trigger: clampText(j.trigger_reason || '', 120), traitId: traitIds[0] || '', traitIds,
         before, after: { personality: c.personality, currentGoal: c.currentGoal, emotion: c.emotion, beliefs: c.beliefs, abilities: c.abilities, relationships: c.relationships }, ts: nowTs()
       });
       if (s.evolutions.length > 80) s.evolutions = s.evolutions.slice(0, 60);
@@ -487,6 +530,9 @@ async function runRound(s, { actionText, roundId, userMsg, refresh }) {
   if (!refresh) s.messages.push(reply);
   else s.messages.push(reply);
   saveDB(); renderMessages();
+  const roundStartLoc = s.player.currentLocation;
+  const l1CountBefore = (s.working && Array.isArray(s.working.l1)) ? s.working.l1.length : 0;
+  let committed = false;
   try {
     // 先解析移动意图：目的地确定后，同场景角色才是目的地的那些人
     const startLoc = s.player.currentLocation;
@@ -497,10 +543,14 @@ async function runRound(s, { actionText, roundId, userMsg, refresh }) {
         addL1(s, roundId, 'player', `你从${startLoc || '未知'}来到${dest}。`);
       }
     }
-    ensureAddressedNPCs(s, actionText);
     const npcs = sceneNPCs(s).slice(0, MAX_SCENE_REACTIONS);
-    const reactions = (await Promise.all(npcs.map(n => inferNPC(s, n, actionText)))).filter(Boolean);
-    const ordered = reactions.length > 1 ? arbitrate(reactions) : reactions;
+    // 同场 NPC 依次推演，并把已推演角色的言行传给后面的 NPC，形成相互感知。
+    const reactions = [];
+    for (const n of npcs) {
+      const r = await inferNPC(s, n, actionText, reactions.slice());
+      if (r) reactions.push(r);
+    }
+    const ordered = reactions.length > 1 ? arbitrate(reactions, s) : reactions;
     let raw = '';
     if (ordered.length) raw = await weaveNarrative(s, actionText, ordered, reply);
     else raw = await soloNarrative(s, actionText, reply);
@@ -560,6 +610,7 @@ async function runRound(s, { actionText, roundId, userMsg, refresh }) {
     }
 
     finishMessage(s, reply, narrative);
+    committed = true;
     if (s.id === DB.activeId) { renderLeft(); renderHeader(); }
 
     // L1 工作记忆
@@ -603,6 +654,11 @@ async function runRound(s, { actionText, roundId, userMsg, refresh }) {
     saveDB();
     renderHeader();
   } catch (e) {
+    // 本轮没有成功落定：回滚预移动与预写入的 L1，避免失败请求改动世界状态。
+    if (!committed) {
+      s.player.currentLocation = roundStartLoc;
+      if (s.working && Array.isArray(s.working.l1)) s.working.l1 = s.working.l1.slice(0, l1CountBefore);
+    }
     const isStop = /aborted|abort/i.test(e && e.message);
     if (isStop) {
       if (reply.text && reply.text.trim()) finishMessage(s, reply, maskStream(reply.text));
@@ -669,9 +725,13 @@ function revertEvolution(s, evoId) {
     c.age = b.age;
     resetAgeAnchor(s, c);
   }
-  if (evo.traitId) {
-    if (Array.isArray(c.appearanceTraits)) c.appearanceTraits = c.appearanceTraits.filter(t => t.id !== evo.traitId);
-    if (Array.isArray(c.habitTraits)) c.habitTraits = c.habitTraits.filter(t => t.id !== evo.traitId);
+  const traitIds = Array.from(new Set(
+    [].concat(evo.traitIds || [], evo.traitId ? [evo.traitId] : []).filter(Boolean)
+  ));
+  if (traitIds.length) {
+    const drop = t => !traitIds.includes(t.id);
+    if (Array.isArray(c.appearanceTraits)) c.appearanceTraits = c.appearanceTraits.filter(drop);
+    if (Array.isArray(c.habitTraits)) c.habitTraits = c.habitTraits.filter(drop);
   }
   let removed = 0;
   s.evolutions = s.evolutions.filter((e, i) => {
@@ -1022,17 +1082,26 @@ async function autonomousTick(s) {
     }
     const roundId = uid('r');
     if (dbgEnabled()) dbgLog({ type: 'auto', storyId: s.id, roundId, npc: npc.name, location: npc.currentLocation || loc, len: text.length, head: dbgRedact(text, 200) });
-    s.messages.push({
+    const msg = {
       id: uid('m'), role: 'npc', kind: 'autonomous', speaker: npc.name,
       text, ts: nowTs(), time: s.instance.currentTime, roundId
-    });
+    };
+    s.messages.push(msg);
     addL1(s, roundId, npc.id, `你${clampText(text, 100)}`);
     if (sameLocation(npc.currentLocation, playerLoc)) addL1(s, roundId, 'player', `你看见${npc.name}${clampText(text, 80)}`);
-    addMemory(s, {
-      charId: npc.id, type: 'episodic', time: s.instance.currentTime, location: npc.currentLocation || loc,
-      people: sceneNPCsList.map(n => n.name), event: clampText(text.replace(/\s+/g, ' '), 200),
-      importance: /死|杀|血|断|毁|真相|秘密|突破|背叛|盟|宣战|陨落/.test(text) ? 8 : 3, roundId
-    });
+    // 自主行为与玩家互动走同一条记忆 Agent 管线；无可用记忆模型时才用本地兜底。
+    extractMemories(s, text, `${npc.name}在无人推动时自行行动。`, [npc.id], roundId, msg.id, {
+      noPlayer: true,
+      local: () => [{
+        charId: npc.id, type: 'episodic', time: s.instance.currentTime, location: npc.currentLocation || loc,
+        people: sceneNPCsList.map(n => n.name), event: clampText(text.replace(/\s+/g, ' '), 200),
+        importance: /死|杀|血|断|毁|真相|秘密|突破|背叛|盟|宣战|陨落/.test(text) ? 8 : 3,
+        roundId, stageId: storyModeOn(s) ? s.story.stageId : ''
+      }]
+    }).then(() => {
+      saveDB();
+      if (s.id === DB.activeId) renderRight();
+    }).catch(() => { });
     judgeSignificance(s, text, 'NPC 自主行为', roundId).then(ev => {
       if (ev) { saveDB(); if (s.id === DB.activeId) renderRight(); }
     }).catch(() => { });
@@ -1114,14 +1183,8 @@ function startTick() {
 
 /* ---------------- 记忆巩固 ---------------- */
 function consolidateLocal(s, silent) {
-  for (const id of ['player', ...s.npcs.map(n => n.id)]) {
-    const list = memoriesOf(s, id);
-    if (list.length > 260) {
-      list.sort((a, b) => (b.importance + memoryRecency(s, b)) - (a.importance + memoryRecency(s, a)));
-      const keep = new Set(list.slice(0, 220).map(m => m.id));
-      s.memories = s.memories.filter(m => m.charId !== id || keep.has(m.id));
-    }
-  }
+  // 与全局淘汰共用同一套评分和稳定并列规则。
+  pruneMemories(s, true);
   // 本地书签：把最近情景记忆抽象成一条状态书签
   for (const id of ['player', ...s.npcs.map(n => n.id)]) {
     const recent = memoriesOf(s, id).slice(0, 3);
@@ -1135,10 +1198,15 @@ function consolidateLocal(s, silent) {
   saveDB();
   if (!silent) toast('记忆已整理');
 }
-async function refreshBookmarksLLM(s) {
+async function refreshBookmarksLLM(s, opts) {
+  const silent = !!(opts && opts.silent);
   if (!hasOwnLLM('memory', s)) { consolidateLocal(s, false); return; }
+  if (refreshBookmarksLLM._busy) return;
+  refreshBookmarksLLM._busy = true;
   let ok = 0;
+  try {
   for (const id of ['player', ...sceneNPCs(s).map(n => n.id)]) {
+    if (!memoriesOf(s, id).length) continue;
     try {
       const p = bookmarkPrompt(s, id);
       const res = await llmChat([{ role: 'system', content: p.system }, { role: 'user', content: p.user }],
@@ -1146,14 +1214,36 @@ async function refreshBookmarksLLM(s) {
       const arr = extractJSON(res.text);
       const items = Array.isArray(arr) ? arr.filter(x => x && x.question).slice(0, 6) : [];
       if (items.length) {
-        s.bookmarks = s.bookmarks.filter(b => b.charId !== id);
-        items.forEach(x => {
-          addBookmark(s, { charId: id, type: ['concept', 'state', 'behavioral'].includes(x.type) ? x.type : 'concept', question: String(x.question).slice(0, 90), answer: String(x.answer || '').slice(0, 260) });
-        });
+        // 保留手动修正的书签（manual）；模型新条目按问题去重后合并，旧自动书签若未被覆盖也保留。
+        const existing = s.bookmarks.filter(b => b.charId === id);
+        const manual = existing.filter(b => b.manual);
+        const oldAuto = existing.filter(b => !b.manual);
+        const next = manual.slice();
+        const usedQ = new Set(next.map(b => String(b.question || '').trim()));
+        for (const x of items) {
+          const q = String(x.question || '').trim().slice(0, 90);
+          if (!q || usedQ.has(q)) continue;
+          usedQ.add(q);
+          next.push({
+            id: uid('bm'), charId: id, type: ['concept', 'state', 'behavioral'].includes(x.type) ? x.type : 'concept',
+            question: q, answer: String(x.answer || '').slice(0, 260),
+            time: s.instance.currentTime, roundId: lastUserRoundId(s), ts: nowTs()
+          });
+        }
+        for (const b of oldAuto) {
+          const q = String(b.question || '').trim();
+          if (usedQ.has(q)) continue;
+          usedQ.add(q);
+          next.push(b);
+        }
+        s.bookmarks = s.bookmarks.filter(b => b.charId !== id).concat(next.slice(0, 60));
         ok++;
       }
     } catch (e) { }
   }
   saveDB();
-  toast(ok ? '语义书签已更新' : '书签更新失败，已保留原书签', !!ok);
+  if (!silent) toast(ok ? '语义书签已更新' : '还没有可整理的情景记忆', !!ok);
+  } finally {
+    refreshBookmarksLLM._busy = false;
+  }
 }

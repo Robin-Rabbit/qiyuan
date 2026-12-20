@@ -7,13 +7,13 @@ APKMirror 目前以上传表单 + 人工审核为主，需要账号登录。准�
 | App name | 启源 (Qiyuan) |
 | Package | app.qiyuan.rp |
 | Version | 0.1.4 |
-| Version code | 9 |
+| Version code | 8 |
 | Developer | Qiyuan |
 | Category | Books & Reference（或 Entertainment） |
 | Requires Android | 8.0+ |
 | Architecture | Universal（无 native libs） |
 | APK | `android-app/dist/启源-0.1.4.apk` |
-| SHA-256 | `40412762a1ff845a1c29f0b99d7270349c27168ee62b41b8fa17629e937287a0` |
+| SHA-256 | `63bd8e6e68753cb2f292f93a14e2f7973e400ca4e27d9aba50abd63967f2f5d8` |
 | Signing certificate SHA-256 | `d0452d999f5234db0e843ec4a33dbcb5ac258b010882d3b8e75e6b06de92e58f` |
 | Icon | `android-app/store/icon-512.png` |
 | Screenshots | `android-app/store/screenshots/*.png` |

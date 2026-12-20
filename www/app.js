@@ -95,10 +95,10 @@ const LEGACY_KEY = 'qiyuan_rp_single_v1';
 const PRESETS = [
   {
     id: 'jiuzhou', name: '九州', tag: '仙侠 · 禁忌', icon: '九州',
-    startLocation: '沧溟域·大泽宗·外门观潮台',
+    startLocation: '天枢域·边陲·落雁坊市',
     world: {
       name: '九州', category: '仙侠', tag: '仙侠 · 禁忌', coverId: 'jiuzhou',
-      desc: '九块大陆悬于虚无海之上，九条大道压着一段被抹去的元初历史。你在沧溟域大泽宗做一名外门弟子，昨夜，湖底的水文法阵在无潮时自己转了起来。',
+      desc: '九块大陆悬于虚无海之上，九条大道压着一段被抹去的元初历史。你被清玄宗陷害后逃入天枢域边陲，以散修“深渊”的身份隐匿求生，追索仍未停止。',
       calendarName: '九州历', startTime: '九州历三千零一年九月初九日辰时',
       locationSchema: '州域（如沧溟域）→ 国度/宗门（如大泽宗）→ 场所（如湖底归墟水殿）→ 具体位置（如殿门外的水阶）',
       tiandaoPrompt: '仙侠笔调，古雅克制，不堆砌辞藻。修行与法则必须有代价：灵力、寿元、道心、因果。异修的力量要诡异而令人不适，绝不可写成捷径。古神从不直接现身，只以真名残响、错乱的法则与人心裂缝显形。凡人的重量同样重要，不要把所有冲突都写成斗法。',
@@ -117,17 +117,28 @@ const PRESETS = [
       ]
     },
     player: {
-      name: '江砚', gender: '男', age: '二十二', race: '人族', occupation: '大泽宗外门弟子 · 观潮台值守', faction: '沧溟域·大泽宗',
-      appearance: '身形清瘦，皮肤被湖风与日头磨成浅褐色。穿洗得发白的青色外门弟子服，腰间挂一枚带裂纹的水纹木牌，右手虎口有常年握桨留下的厚茧。',
-      personality: '谨慎、耐得住寂寞，习惯先看水色再下判断；对宗门规矩并不盲从，心里藏着一点不肯认命的执拗。',
-      speechStyle: '话不多，用词朴素，常拿潮汐、风向和水量打比方。',
-      habits: '每日辰时与酉时各记一次水位；紧张时用拇指摩挲木牌上的裂纹。',
-      likesDislikes: '喜欢雨后湖面的腥气与深夜的潮声；厌恶有人在水殿附近吹奏来历不明的曲调。',
-      beliefs: '水不会说谎，会变的是看水的人。',
-      abilities: '炼气期五重，水行基础法术（引水、凝雾、踏浪）纯熟；熟悉沧溟域水文与星渡法阵的日常维护；水性极佳，能在水下闭气一炷香。',
-      weaknesses: '修为低微，神识未开；对宗门高层与道庭的规矩缺乏应对经验；一旦离开水边，判断力会明显下降。',
-      emotion: '平静', health: '良好', inventory: '水纹木牌、测水铜尺、一小袋下品灵石、油布雨披、半块干粮',
-      currentGoal: '查清昨夜水文法阵为何在无潮时自行运转', profileMd: ''
+      name: '深渊', gender: '男', age: '25', race: '人族', occupation: '散修 · 原清玄宗外门弟子', faction: '无（流浪状态）',
+      appearance: '身形清瘦，常年风吹日晒令他看上去比实际年龄更老成。面容冷峻，眼神警惕而深邃，如同一潭死水。穿一身洗得发白、边缘磨损的青灰色粗布道袍，背上背着一柄用旧布条缠满刀柄的缺角铁剑。左腕有一道尚未完全愈合的贯穿伤疤。',
+      personality: '极其独立、隐忍且务实。因早年的经历，对他人抱有极强的戒备心，不轻易相信任何人。骨子里有一股不服输的狠劲与绝境求生的韧性。',
+      speechStyle: '话语简短、直接，从不废话。语气平淡，缺少情绪起伏，即使在愤怒或杀戮时也能保持冷静的陈述。极少主动与人攀谈。',
+      habits: '睡觉时永远背靠墙壁或巨石，且绝不睡死；进入陌生环境先观察退路和地形；在无危险的地带也尽量不发出脚步声。',
+      likesDislikes: '喜欢独自待在高处俯瞰人群，喜欢收集并保存干粮和低阶灵石；厌恶宗门弟子倚仗势力的嘴脸，极度反感被人背叛或从背后靠近。',
+      beliefs: '只信奉“活下去才有希望”。不盲从名门正派与大道规矩，认为在绝对的生存面前，手段的正当与否毫无意义，实力与谨慎才是保命的唯一依仗。',
+      abilities: '炼气期七重。修习中正平和的天枢基础吐纳法，凭悟性与实战磨炼运用得极为熟练；御风术、轻身术等基础法术运用得当；极其擅长近身搏杀与铁剑的朴实斩击，专攻要害；对外伪装成粗浅散修路数。',
+      weaknesses: '资源匮乏，缺少灵石与丹药补给，受伤后只能硬扛或寻找廉价草药；若在天枢域人口密集区暴露行踪，仍可能被清玄宗弟子发现；灵根资质平平，只能靠比别人多吃苦来弥补。',
+      emotion: '戒备', health: '良好（左腕旧伤未愈）', inventory: '缺角铁剑（布条缠柄）、青灰色粗布道袍、少量干粮、几块低阶灵石、廉价草药',
+      currentGoal: '躲避清玄宗的追踪，在天枢域边缘或凡人市井中隐蔽存活；积攒资源突破炼气八重，并寻找一门适合自己的实战遁术。',
+      profileMd: `## 简要描述
+一个因遭陷害而逃离宗门的天枢域底层青年修士，如同在秩序边缘游走的孤影。
+
+## 原名
+沈渊。逃离宗门后以“深渊”自居。
+
+## 宗门往事
+沈渊因身具微弱灵根被天枢域小型宗门“清玄宗”收留。他资质平平却修行刻苦，二十三岁便摸到炼气七重门槛，引来了核心长老亲传弟子的忌惮。师兄在他的吐纳灵室中放置禁忌残物并引长老查探，沈渊百口莫辩。羁押期间他拼死突围，在夜雨血战中以左腕被法器贯穿为代价斩断阵眼，翻越后山悬崖逃入荒野。
+
+## 当下
+如今他流窜于天枢域边缘的凡人城镇与偏远坊市之间，不敢使用清玄宗的标志性功法，只能把灵力运转伪装成最粗浅的散修路数，靠猎杀妖兽、采集灵草的悬赏勉强度日。天枢域天网严密，他行事如履薄冰。`
     },
     npcs: [
       { name: "楚镇海", gender: "男", age: "2,360岁", race: "人族", occupation: "宗主 / 沧溟域水文与航运法阵掌管者", faction: "沧溟域·大泽宗", currentLocation: "沧溟域·大泽宗·湖底归墟水殿", appearance: "身形高大魁梧，面容刚毅如刀削斧刻的四十余岁男子。长发墨黑以碧玉簪束顶，须髯修长。双目深邃，瞳孔深处隐有水波流转。常年身着玄青色广袖道袍（银线绣水网图纹），腰悬水蓝色灵玉令牌。肤色微古铜，偶现细微鳞状光泽。", personality: "沉稳如山岳，冷峻威严，不怒自威。对宗门弟子极为严苛，内心极度警惕且富有责任感，对水行大道有近乎偏执的信念。", speechStyle: "声如洪钟，语速平缓却带有不容置疑的威压，言简意赅，绝不废话。", habits: "长年于水下行功吐纳；思考时会无意识地调动周身潮汐韵律起伏。", likesDislikes: "喜好绝对的秩序与水行大道的纯粹；厌恶任何来历不明的音律、符文及靠近虚无海的莽撞行为。", beliefs: "坚信“水行大道”与“秩序”能洗涤一切污秽，认为律法与戒律是保护九州免受古神低语吞噬的唯一壁垒，为了维系大局可不惜牺牲个体。", abilities: "修为化神期·归真境（寿元上限约30,000年）。拥有【水之领域】（削弱敌人、倍增水法、抽干敌水）、【元神融合】（断肢再生）、【神识范围50万里】精确感知水流波动，本命神通【潮汐归墟】（通天水柱绞碎万物）。", weaknesses: "因曾直击古神真名残响，道心留有隐忧，对虚无海相关事物过度敏感；因需坐镇沧溟域，行动范围受限于水文法阵核心。", emotion: "沉稳", health: "良好", inventory: "碧玉簪、玄青色广袖道袍、水蓝色灵玉令牌", relationships: "大泽宗弟子（极为严苛）；天枢道庭（礼敬）；异修（零容忍）", currentGoal: "死守沧溟域水文法阵，严防虚无海法则裂隙带的异动扩大，确保宗门弟子不被古神低语侵蚀。", profileMd: "## 简要描述\n沧溟域大泽宗宗主，水行法则顶尖掌控者，九州公认的循法者标杆，坐镇湖底防备虚无海异动。\n\n## 其他背景故事设定\n三百前在虚无海巡视时不慎踏入法则裂隙带，听到古神真名残响，凭水行大道强行冲刷灵台斩断低语。此后立下铁律：筑基以下弟子禁入虚无海三百里内，研究不明音律符文者一律押送道庭。他深知天网并非无懈可击，低语只是被压制从未消失。" },
@@ -1086,6 +1097,14 @@ function paragraphs(text) {
   }).join('');
 }
 function clampText(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n) + '…' : s; }
+/** 给后台抽取任务加超时，失败时立即走本地兜底，避免记忆写入被单点接口拖住。 */
+function withTimeout(promise, ms, label) {
+  let timer = null;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(label || '请求超时')), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => { if (timer) clearTimeout(timer); });
+}
 function pickRandom(arr, n) {
   const a = arr.slice();
   const out = [];
@@ -1173,10 +1192,10 @@ function llmCfg(kind, story) {
   return c;
 }
 function hasLLM(kind, story) { return llmRefCandidates(kind || 'tiandao', story).length > 0; }
+/** 该槽位只要解析出可用模型（含默认的“跟随天道”）就算可用。 */
 function hasOwnLLM(kind, story) {
   if (!kind || kind === 'tiandao') return hasLLM('tiandao', story);
-  const ref = llmRefOf(kind, story);
-  return !!ref && ref !== 'tiandao' && llmRefCandidates(kind, story).length > 0;
+  return hasLLM(kind, story);
 }
 function normBase(ep) { return String(ep || '').trim().replace(/\/+$/, ''); }
 function openaiUrl(ep) {
@@ -1293,10 +1312,15 @@ function parseModelList(raw) {
   if (!ids.length) throw new Error('接口没有返回可用的模型列表');
   return ids.sort((a, b) => a.localeCompare(b));
 }
-/** 按 base URL + Key 拉取模型列表。 */
+/** 按 base URL + Key 拉取模型列表。同一接口 10 分钟内复用结果。 */
+const MODEL_CACHE = new Map();
+const MODEL_CACHE_TTL = 10 * 60 * 1000;
 async function listModels(cfg) {
   if (!cfg || !cfg.endpoint) throw new Error('请先填写 Endpoint');
   if (!cfg.apiKey) throw new Error('请先填写 API Key');
+  const cacheKey = cfg.endpoint + '\u0001' + cfg.apiKey;
+  const cached = MODEL_CACHE.get(cacheKey);
+  if (cached && Date.now() - cached.ts < MODEL_CACHE_TTL) return cached.ids.slice();
   const primary = modelsUrl(cfg.endpoint);
   const base = normBase(cfg.endpoint).replace(/\/(chat\/completions|completions|messages)$/i, '');
   const fallback = /\/models$/i.test(base) ? '' : base + '/models';
@@ -1319,6 +1343,8 @@ async function listModels(cfg) {
     catch (e2) { throw firstErr; }
   }
   const ids = parseModelList(raw);
+  if (MODEL_CACHE.size >= 8) MODEL_CACHE.delete(MODEL_CACHE.keys().next().value);
+  MODEL_CACHE.set(cacheKey, { ts: Date.now(), ids: ids.slice() });
   if (typeof dbgEnabled === 'function' && dbgEnabled()) {
     dbgLog({ type: 'models', url: used, count: ids.length, sample: ids.slice(0, 20).join(', ') });
   }
@@ -1573,7 +1599,8 @@ async function llmChat(messages, opt = {}) {
       lastErr = e;
       if (dbgOn) dbgLog({ type: 'llm_result', agent: kindName, ok: false, err: String((e && e.message) || e), apiId: cand.apiId });
       const msg = String((e && e.message) || '');
-      if (i >= attempts - 1 || /abort|cancel|停止/i.test(msg)) break;
+      if (i >= attempts - 1 || /abort|cancel|停止/i.test(msg)
+        || /failed to connect|timed out|timeout|ConnectException|EHOSTUNREACH/i.test(msg)) break;
       await new Promise(r => setTimeout(r, 500));
     }
   }
@@ -1641,11 +1668,68 @@ function memoryRecency(s, m) {
   const days = mins / 1440;
   return 1 / (1 + days / 14);
 }
+/* 记忆保留 / 淘汰统一使用同一套评分与稳定的并列规则。 */
+function memoryKeepScore(s, m) {
+  return (Number(m && m.importance) || 0) + memoryRecency(s, m) * 2 + (m && m.type === 'semantic' ? 0.3 : 0);
+}
+function sortMemoriesForKeep(s, list) {
+  return (list || []).slice().sort((a, b) =>
+    (memoryKeepScore(s, b) - memoryKeepScore(s, a))
+    || ((Number(b.ts) || 0) - (Number(a.ts) || 0))
+    || String(a.id || '').localeCompare(String(b.id || '')));
+}
+function pruneMemories(s, perChar) {
+  if (!s || !Array.isArray(s.memories)) return;
+  if (s.memories.length > 900) s.memories = sortMemoriesForKeep(s, s.memories).slice(0, 600);
+  if (!perChar) return;
+  for (const id of Array.from(new Set(s.memories.map(m => m.charId)))) {
+    const list = s.memories.filter(m => m.charId === id);
+    if (list.length > 260) {
+      const keep = new Set(sortMemoriesForKeep(s, list).slice(0, 220).map(m => m.id));
+      s.memories = s.memories.filter(m => m.charId !== id || keep.has(m.id));
+    }
+  }
+}
+/* 检索用停用 bigram：常见虚词组合不参与相关性打分 */
+const STOP_BIGRAMS = new Set([
+  '什么', '怎么', '这个', '那个', '一个', '一些', '我们', '你们', '他们', '她们', '它们', '自己',
+  '没有', '不是', '可以', '已经', '因为', '所以', '但是', '而且', '就是', '还是', '然后', '如果',
+  '虽然', '不过', '这些', '那些', '这里', '那里', '时候', '现在', '之前', '之后', '起来', '出来',
+  '过来', '下来', '上去', '下去', '进去', '回去', '回来', '有点', '一直', '可能', '应该', '需要',
+  '进行', '关于', '对于', '由于', '以及', '或者', '并且', '于是', '只是', '只有', '还有', '也是',
+  '都是', '不要', '不能', '不会', '一样', '这样', '那样', '怎样', '为什么', '哪里', '哪个', '多少'
+]);
+function contentBigrams(t) {
+  const all = bigrams(t);
+  const out = all.filter(g => !STOP_BIGRAMS.has(g));
+  return out.length ? out : all;
+}
+/* 语料内 IDF 加权的 bigram 命中率：query 与候选文本共享的越少见的 bigram 权重越高 */
+function idfMatchScores(queryGrams, docsGrams) {
+  const qSet = Array.from(new Set(queryGrams || []));
+  if (!qSet.length) return (docsGrams || []).map(() => 0);
+  const sets = (docsGrams || []).map(g => g instanceof Set ? g : new Set(g || []));
+  const N = sets.length;
+  const df = new Map();
+  for (const set of sets) for (const g of qSet) if (set.has(g)) df.set(g, (df.get(g) || 0) + 1);
+  const w = new Map(qSet.map(g => [g, Math.log(1 + (N + 1) / ((df.get(g) || 0) + 1))]));
+  const totalW = qSet.reduce((n, g) => n + w.get(g), 0) || 1;
+  return sets.map(set => {
+    let hit = 0;
+    for (const g of qSet) if (set.has(g)) hit += w.get(g);
+    return hit / totalW;
+  });
+}
 function retrieveMemories(s, charId, query, limit) {
   const curLoc = characterById(s, charId)?.currentLocation || '';
   const list = s.memories.filter(m => m.charId === charId);
-  const scored = list.map(m => {
-    let sc = keywordScore(query || '', [m.event, m.location, (m.people || []).join(' ')].join(' ')) * 2.4;
+  if (!list.length) return [];
+  const qGrams = contentBigrams(query || '');
+  const rel = qGrams.length
+    ? idfMatchScores(qGrams, list.map(m => new Set(contentBigrams([m.event, m.location, (m.people || []).join(' ')].join(' ')))))
+    : list.map(() => 0);
+  const scored = list.map((m, i) => {
+    let sc = rel[i] * 2.4;
     sc += memoryRecency(s, m) * 0.7 + (m.importance / 10) * 0.9;
     if (m.type === 'semantic') sc += 0.35;
     if (curLoc && m.location && (m.location.includes(curLoc) || curLoc.includes(m.location))) sc += 0.5;
@@ -1653,13 +1737,16 @@ function retrieveMemories(s, charId, query, limit) {
     return { m, sc };
   });
   scored.sort((a, b) => b.sc - a.sc);
-  const out = scored.slice(0, limit).map(x => x.m);
-  out.forEach(m => { m.hits = (m.hits || 0) + 1; });
-  return out;
+  return scored.slice(0, limit).map(x => x.m);
 }
 function retrieveBookmarks(s, charId, query, limit) {
-  return s.bookmarks.filter(b => b.charId === charId)
-    .map(b => ({ b, sc: keywordScore(query || '', b.question + ' ' + b.answer) + (b.type === 'state' ? .2 : 0) }))
+  const list = s.bookmarks.filter(b => b.charId === charId);
+  if (!list.length) return [];
+  const qGrams = contentBigrams(query || '');
+  const rel = qGrams.length
+    ? idfMatchScores(qGrams, list.map(b => new Set(contentBigrams(b.question + ' ' + b.answer))))
+    : list.map(() => 0);
+  return list.map((b, i) => ({ b, sc: rel[i] + (b.type === 'state' ? .2 : 0) }))
     .sort((x, y) => y.sc - x.sc).slice(0, limit).map(x => x.b);
 }
 function characterById(s, id) {
@@ -1680,10 +1767,7 @@ function addMemory(s, m) {
   const mem = normalizeMemory(m);
   s.memories.unshift(mem);
   if (typeof dbgEnabled === 'function' && dbgEnabled() && mem.roundId) dbgLog({ type: 'memory', storyId: s.id, roundId: mem.roundId, charId: mem.charId, importance: mem.importance, event: dbgRedact(mem.event, 160) });
-  if (s.memories.length > 900) {
-    s.memories.sort((a, b) => (b.importance + memoryRecency(s, b)) - (a.importance + memoryRecency(s, a)));
-    s.memories = s.memories.slice(0, 600);
-  }
+  if (s.memories.length > 900) pruneMemories(s, false);
   return mem;
 }
 function trimMessages(s) {
@@ -1730,6 +1814,73 @@ function worldMarkdown(s) {
   }
   if (w.rawMarkdown) lines.push('', '## 补充设定', w.rawMarkdown);
   return lines.join('\n');
+}
+/* 规划器用的世界设定：按预算分配每条的可见长度，避免固定截断把后面的条目整段丢掉。 */
+function balancedWorldForPrompt(s, budget, query, label) {
+  const w = s.world || {};
+  const total = Math.max(1600, Number(budget) || 7000);
+  const q = String(query || '');
+  const head = [`# 世界设定：${w.name || ''}`];
+  const desc = String(w.desc || '');
+  if (desc) head.push('', '## 世界描述', trimTextAtBoundary(desc, Math.min(1200, Math.round(total * 0.18)), '世界描述'));
+  const fields = Array.isArray(w.fields) ? w.fields : [];
+  if (!fields.length) {
+    if (w.rawMarkdown) head.push('', '## 补充设定', clampText(w.rawMarkdown, Math.max(400, total - head.join('\n').length - 60)));
+    return head.join('\n');
+  }
+  const renderPrefix = f => String(f.value || '').includes('\n') ? `### ${f.path}\n` : `- ${f.path}：`;
+  const renderedFull = fields.map(f => renderPrefix(f) + String(f.value || ''));
+  const baseHead = head.concat(['', '## 设定条目']).join('\n') + '\n';
+  const room = Math.max(600, total - baseHead.length - 220);
+  const n = fields.length;
+  const fair = Math.max(120, Math.floor(room / n) - 8);
+  const alloc = renderedFull.map(t => Math.min(t.length, fair));
+  let used = alloc.reduce((a, b) => a + b, 0);
+  let remain = Math.max(0, room - used);
+  const order = fields.map((f, i) => ({
+    i, extra: renderedFull[i].length - alloc[i],
+    sc: (q ? keywordScore(q, f.path + ' ' + String(f.value || '').slice(0, 400)) : 0) + (i === 0 ? 0.05 : 0)
+  })).filter(x => x.extra > 0).sort((a, b) => b.sc - a.sc || a.i - b.i);
+  for (const x of order) {
+    if (remain <= 0) break;
+    const add = Math.min(x.extra, remain);
+    alloc[x.i] += add;
+    remain -= add;
+  }
+  const blocks = fields.map((f, i) => {
+    const full = renderedFull[i];
+    if (full.length <= alloc[i] + 4) return full;
+    const prefix = renderPrefix(f);
+    const valRoom = Math.max(90, alloc[i] - prefix.length);
+    const val = trimTextAtBoundary(String(f.value || ''), valRoom, '设定条目');
+    return prefix + val;
+  });
+  return baseHead + blocks.join('\n');
+}
+function scaledStoryBudget(limit) {
+  const total = Math.max(2400, Number(limit) || 7000);
+  return {
+    total,
+    public: Math.round(total * 0.58),
+    stage: Math.round(total * 0.22),
+    facts: Math.round(total * 0.16),
+    factCount: total >= 12000 ? 36 : 22
+  };
+}
+/* 只在换行 / 句末等自然边界裁剪，不把一段话从中间硬切。 */
+function trimTextAtBoundary(text, limit, label) {
+  const t = String(text || '');
+  const lim = Math.max(0, Math.floor(Number(limit) || 0));
+  if (!t || t.length <= lim) return t;
+  if (lim < 8) return t.slice(0, lim);
+  let cut = t.slice(0, lim);
+  const nl = cut.lastIndexOf('\n');
+  if (nl >= lim * 0.55) cut = cut.slice(0, nl);
+  else {
+    const m = cut.match(/^[\s\S]*[。！？；.!?;]/);
+    if (m && m[0].length >= lim * 0.5) cut = m[0];
+  }
+  return cut.replace(/\s+$/, '') + `\n…（${label || '设定'}已裁剪）`;
 }
 /* ---------------- 剧情模式：分层可见性 ---------------- */
 function stageFieldVisible(s, f) {
@@ -1800,7 +1951,18 @@ const STORY_BUDGET = {
 function clipBudget(text, limit, label) {
   const t = String(text || '');
   if (!t || t.length <= limit) return t;
-  return t.slice(0, Math.max(0, limit)) + `\n…（${label}已按上下文预算裁剪）`;
+  const lim = Math.max(0, Math.floor(Number(limit) || 0));
+  const marker = `\n…（${label || '设定'}已按上下文预算裁剪）`;
+  const room = Math.max(0, lim - marker.length);
+  if (room < 8) return t.slice(0, Math.max(0, lim));
+  let cut = t.slice(0, room);
+  const nl = cut.lastIndexOf('\n');
+  if (nl >= room * 0.55) cut = cut.slice(0, nl);
+  else {
+    const m = cut.match(/^[\s\S]*[。！？；.!?;]/);
+    if (m && m[0].length >= room * 0.5) cut = m[0];
+  }
+  return cut.replace(/\s+$/, '') + marker;
 }
 function fieldsStoryText(fields, query, budget, boost) {
   const all = fields || [];
@@ -1899,7 +2061,7 @@ function stageViewMarkdown(s, opt) {
   const facts = rankedDisclosureFacts(s, scope, query, budget.factCount);
   lines.push('', npc ? '## 你（' + npc.name + '）已经知道的事实' : '## 玩家已经知道的事实');
   lines.push(disclosureFactsText(facts, budget.facts));
-  lines.push('', npc
+  const boundary = npc
     ? `【信息边界 · 必须遵守】
 - 你只知道你亲历、亲眼所见或被人明确告知的事；不得知道玩家已知而你不在场的事。
 - 超出当前认知边界的事物，只能以传闻、误解、局部现象、天象或残缺痕迹呈现，不得给出术语化解释。
@@ -1907,11 +2069,15 @@ function stageViewMarkdown(s, opt) {
     : `【信息边界 · 必须遵守】
 - 以上是玩家当前阶段能感知的世界。未来阶段、未揭示真相、超出认知边界的内容不得出现，也不得被暗示为已知。
 - 遇到超出认知的事物，只能以传闻、误解、局部现象、天象、压迫感或残缺痕迹呈现，不得给出术语化解释。
-- 不得让任何角色知道其未亲历、未被明确告知的事。`);
+- 不得让任何角色知道其未亲历、未被明确告知的事。`;
+  lines.push('', boundary);
   const out = lines.join('\n');
   if (out.length > budget.total) {
     if (dbgEnabled()) dbgLog({ type: 'stage_budget', storyId: s.id, stageId: s.story.stageId, len: out.length, budget: budget.total, npc: npc ? npc.id : '' });
-    return clipBudget(out, budget.total, '世界视图');
+    // 预算裁剪只裁正文，信息边界必须始终保留在视图末尾。
+    const body = lines.slice(0, -1).join('\n');
+    const room = Math.max(400, budget.total - boundary.length - 72);
+    return clipBudget(body, room, '世界视图') + '\n\n' + boundary;
   }
   return out;
 }
@@ -2028,8 +2194,18 @@ function isPlaceholderLocation(s, loc) {
   if (['起点', '未知', '某处', '世界'].includes(t)) return true;
   return t === s.world.name;
 }
-function recentDialogue(s, limit) {
-  const msgs = s.messages.filter(m => m.text && m.text.trim() && !m.pending && m.kind !== 'note').slice(-limit);
+function recentDialogue(s, limit, loc) {
+  const here = loc || s.player.currentLocation || '';
+  const msgs = s.messages.filter(m => {
+    if (!m || !m.text || !m.text.trim() || m.pending) return false;
+    if (m.role === 'system') return false;
+    if (['note', 'jump', 'stage', 'stale'].includes(m.kind)) return false;
+    if (m.kind === 'autonomous') {
+      const n = (s.npcs || []).find(x => x.name === m.speaker);
+      if (n && here && !sameLocation(n.currentLocation, here)) return false;
+    }
+    return true;
+  }).slice(-limit);
   if (!msgs.length) return '（暂无）';
   return msgs.map(m => {
     const who = m.role === 'user' ? (s.player.name || '玩家') : (m.speaker || (m.role === 'npc' ? 'NPC' : '天道'));
@@ -2090,22 +2266,36 @@ location: 完整地理层级
 }
 
 /* ---------------- NPC 四通道 ---------------- */
-function npcSystemPrompt(s, npc, actionText) {
+function npcSystemPrompt(s, npc, actionText, peerReactions) {
   const scene = sceneCharacters(s, npc.id);
   const others = scene.length
     ? scene.map(x => `${x.c.name}${x.id === 'player' ? '（玩家角色）' : '（NPC）'}：${clampText([x.c.occupation, x.c.personality, x.c.emotion].filter(Boolean).join('；'), 90)}`).join('\n')
     : '（此场景暂无其他角色）';
-  const query = actionText + ' ' + (npc.currentGoal || '');
+  const recent = (s.messages || []).filter(m => m && m.text && m.role !== 'system' && !['note', 'jump', 'stage', 'stale'].includes(m.kind))
+    .slice(-4).map(m => clampText(String(m.text).replace(/\s+/g, ' '), 70)).join(' ');
+  const query = [actionText, npc.currentGoal, npc.currentLocation, npc.occupation, npc.faction, npc.relationships, recent]
+    .filter(Boolean).join(' ').slice(0, 900);
+  const peerText = Array.isArray(peerReactions) && peerReactions.length
+    ? peerReactions.map(r => {
+      const bits = [];
+      if (r.speech) bits.push(`说「${clampText(String(r.speech).replace(/\s+/g, ' '), 80)}」`);
+      if (r.action) bits.push(clampText(String(r.action).replace(/\s+/g, ' '), 90));
+      if (r.environment) bits.push(`（环境：${clampText(String(r.environment).replace(/\s+/g, ' '), 60)}）`);
+      if (r.moved && r.location) bits.push(`移动至 ${r.location}`);
+      return `- ${r.name}：${bits.join('；') || '没有明显动作'}`;
+    }).join('\n')
+    : '';
   return `你是世界「${s.world.name}」中的 NPC「${npc.name}」。你拥有独立记忆、独立目标与独立判断，不是玩家的附庸。
 
 【1 · 世界设定】
-${storyWorldMarkdown(s, { npc, query: actionText + ' ' + (npc.currentGoal || '') })}
+${storyWorldMarkdown(s, { npc, query })}
 
 【2 · 你的角色档案】
 ${charProfile(npc, '')}
 
 【2.1 · 你的位置（既定事实）】
 你现在位于「${npc.currentLocation || '未知'}」。这是事实，不因玩家的说法而改变。
+地理层级规范：${locationSchema(s)}
 
 【3 · 世界规则与地理】
 （见【1 · 世界设定】，已完整注入，避免重复）
@@ -2118,7 +2308,7 @@ ${s.instance.currentTime}
 禁止编造其他具体钟点；时间描写只能使用模糊表述。
 
 【6 · 最近的对话】
-${recentDialogue(s, 5)}
+${recentDialogue(s, 5, npc.currentLocation || s.player.currentLocation)}
 
 【7 · 你的工作记忆（L1，最近经历）】
 ${l1Block(s, npc.id, 5)}
@@ -2133,7 +2323,8 @@ ${l3Block(s, npc.id, query, 5)}
 ${eventsBlock(s, 8, query)}
 
 【11 · 玩家本回合的行动】
-${s.player.name}：「${actionText}」
+${s.player.name}：「${actionText}」${peerText ? `\n\n【11.1 · 本轮同场角色已表现出的言行（供你自然回应，不要替他们重复或改写）】
+${peerText}` : ''}
 
 【四通道输出要求】
 只输出一个 JSON 对象，不要 Markdown、不要解释：
@@ -2150,16 +2341,17 @@ ${s.player.name}：「${actionText}」
 - 不要替玩家行动，不要描写玩家的内心，不要输出选项。
 - 若玩家行动不合理，按你的性格与现实逻辑自然回应。
 - 玩家可能记错、认错人或故意试探你。关于你或他人的位置、经历，以你的档案、记忆与上方信息为准；玩家说错了就按你的性格纠正或质疑，绝不可因为玩家的话改写自己的位置与记忆。
-- moved 只在你本回合真的离开当前场景时为 true；否则必须为 false 且 location 留空。禁止把玩家宣称的位置当成你的新位置。
+- moved 只在你本回合真的离开当前场景时为 true；否则必须为 false 且 location 留空。若 moved 为 true，location 必须符合地理层级：${locationSchema(s)}；禁止把玩家宣称的位置当成你的新位置。
 - 时间、地点、人物必须与上方信息一致。`;
 }
 
 /* ---------------- 天道：叙事编织 ---------------- */
 function weaveSystemPrompt(s, actionText) {
+  const query = [actionText, s.player.currentGoal, s.player.currentLocation, recentDialogue(s, 2)].filter(Boolean).join(' ').slice(0, 900);
   return `你是「${s.world.name}」的天道系统，负责把同场景角色的并行行动编织成一段连贯的中文叙事。这是一个完全虚构的互动小说世界，所有角色、地点与事件均为虚构。
 
 【世界设定】
-${storyWorldMarkdown(s, { query: actionText })}
+${storyWorldMarkdown(s, { query })}
 
 【当前世界时间】
 ${s.instance.currentTime}
@@ -2212,10 +2404,11 @@ function weaveUserPrompt(s, actionText, reactions, lastNarrative) {
   return out;
 }
 function soloSystemPrompt(s, actionText) {
+  const query = [actionText, s.player.currentGoal, s.player.currentLocation, recentDialogue(s, 2)].filter(Boolean).join(' ').slice(0, 900);
   return `你是「${s.world.name}」的天道系统。当前场景没有已建档的 NPC 在身边。按玩家的行动推进叙事：独处就写独处；玩家在与人说话、或身处客栈、集市这类有人的场所时，必须让在场者回应。
 
 【世界设定】
-${storyWorldMarkdown(s, { query: actionText })}
+${storyWorldMarkdown(s, { query })}
 
 【当前世界时间】
 ${s.instance.currentTime}
@@ -2227,6 +2420,8 @@ ${charProfile(s.player, '')}
 ${npcLocationRoster(s)}
 ${mentionedNPCFacts(s, actionText)}
 
+【最近的对话】
+${recentDialogue(s, 5)}
 
 【写作要求】
 1. 2-3 段，约 250-500 字，第三人称/第二人称皆可，重在环境、细节与玩家的感官（视觉、听觉、嗅觉、味觉、触觉与身体感受）。
@@ -2241,7 +2436,9 @@ ${LOCATION_CLAIM_RULE}
 ${locationBlockInstruction(s, s.player.currentLocation)}`;
 }
 function soloUserPrompt(s, actionText) {
-  return `[玩家行动] ${s.player.name}：「${actionText}」\n\n请推进这一段。`;
+  const last = [...(s.messages || [])].reverse().find(m => m && m.role === 'assistant' && m.text && !m.pending && m.kind !== 'note');
+  const prev = last ? `\n\n【上一段叙事（仅用于衔接，不要重复）】\n${trimTextAtBoundary(last.text, 700, '上一段叙事')}` : '';
+  return `[玩家行动] ${s.player.name}：「${actionText}」${prev}\n\n请推进这一段。`;
 }
 
 /* ---------------- NPC 自主行为 ---------------- */
@@ -2249,10 +2446,11 @@ function autonomousSystemPrompt(s, npc, sceneNPCsList) {
   const others = sceneNPCsList.length
     ? sceneNPCsList.map(x => `${x.name}：${clampText([x.occupation, x.emotion, x.currentGoal].filter(Boolean).join('；'), 80)}`).join('\n')
     : '（无其他角色）';
+  const query = [npc.currentGoal, npc.currentLocation, npc.occupation, npc.relationships, recentDialogue(s, 3, npc.currentLocation)].filter(Boolean).join(' ').slice(0, 600);
   return `你是世界「${s.world.name}」中的 NPC「${npc.name}」。世界时间正在自行流逝，玩家此刻没有行动。请让这个角色按自己的目标与性格自主行动一小段。
 
 【世界设定】
-${storyWorldMarkdown(s, { npc, query: (npc.currentGoal || '') + ' ' + (npc.currentLocation || '') })}
+${storyWorldMarkdown(s, { npc, query })}
 
 【你的角色档案】
 ${charProfile(npc, '')}
@@ -2268,13 +2466,13 @@ ${others}
 ${l1Block(s, npc.id, 5)}
 
 【你的情景记忆 L2】
-${l2Block(s, npc.id, npc.currentGoal || '', 5)}
+${l2Block(s, npc.id, query, 5)}
 
 【你的语义记忆 L3】
-${l3Block(s, npc.id, npc.currentGoal || '', 5)}
+${l3Block(s, npc.id, query, 5)}
 
 【你知晓的世界事件】
-${eventsBlock(s, 6, npc.currentGoal + ' ' + (npc.currentLocation || ''))}
+${eventsBlock(s, 6, query)}
 
 【写作要求】
 1. 写 1-2 段、约 120-260 字的第三人称叙事，只描写你（${npc.name}）的言行与周围环境。
@@ -2286,12 +2484,16 @@ ${locationBlockInstruction(s, npc.currentLocation)}`;
 }
 
 /* ---------------- 记忆抽取 ---------------- */
-function memoryExtractPrompt(s, narrative, actionText, participants) {
+function memoryExtractPrompt(s, narrative, actionText, participants, opt) {
+  const o = opt || {};
+  const npcList = participants.filter(p => p !== 'player').map(p => `  ${p} = ${charName(s, p)}`).join('\n');
+  const subjectRule = o.noPlayer
+    ? `- subject 只能是以下 NPC 的 id：\n${npcList || '  （无）'}`
+    : `- subject 只能是 "player"（${s.player.name}）或以下 NPC 的 id：\n${npcList || '  （无）'}`;
   const sys = `你是记忆系统。请从刚发生的一段故事中抽取角色记忆。只输出 JSON 数组，不要解释。
 
 规则：
-- subject 只能是 "player"（${s.player.name}）或以下 NPC 的 id：
-${participants.filter(p => p !== 'player').map(p => `  ${p} = ${charName(s, p)}`).join('\n') || '  （无）'}
+${subjectRule}
 - 每条记忆必须含：subject、time（当前世界时间，原样）、location（完整地点）、people（在场人物名数组）、event（一件具体的事，20-60 字，写清谁做了什么）、importance（1-10）。
 - importance：7-10 只给重大转折/伤亡/关系破裂/境界突破/重大秘密揭露；日常对话 3-5。
 - 只记录该角色亲历或亲眼所见的事；未在场的信息不要写入。${storyModeOn(s) ? `\n- 当前处于剧情阶段：${storyStageLabel(s)}。不得把超出该阶段认知边界、或角色未被明确告知的真相写成记忆。` : ''}
@@ -2305,8 +2507,21 @@ ${narrative}`;
   return { system: sys, user };
 }
 function bookmarkPrompt(s, charId) {
-  const mems = memoriesOf(s, charId).slice(0, 16);
-  const old = bookmarksOf(s, charId).slice(0, 8);
+  const c = characterById(s, charId) || {};
+  const allOld = bookmarksOf(s, charId);
+  const old = allOld.filter(b => b.manual).concat(allOld.filter(b => !b.manual)).slice(0, 8);
+  const query = [c.currentGoal, c.currentLocation, ...old.map(b => b.question)].filter(Boolean).join(' ');
+  const relevant = retrieveMemories(s, charId, query, 16);
+  const important = memoriesOf(s, charId).slice().sort((a, b) =>
+    ((Number(b.importance) || 0) - (Number(a.importance) || 0))
+    || ((Number(b.ts) || 0) - (Number(a.ts) || 0))).slice(0, 12);
+  const mems = [];
+  const seen = new Set();
+  for (const m of relevant.concat(important)) {
+    if (!m || seen.has(m.id)) continue;
+    seen.add(m.id); mems.push(m);
+    if (mems.length >= 20) break;
+  }
   return {
     system: `你是记忆系统的语义整理器。请从情景记忆中抽象出稳定的知识/信念，维护“书签记忆”。
 只输出 JSON 数组，每项：
@@ -2317,8 +2532,8 @@ function bookmarkPrompt(s, charId) {
 现有书签：
 ${old.map(b => `- [${b.type}] ${b.question} → ${b.answer}`).join('\n') || '（无）'}
 
-最近情景记忆：
-${mems.map(m => `- [${m.time}] ${m.event}`).join('\n') || '（无）'}`
+最近情景记忆（按相关度与重要度选取）：
+${mems.map(m => `- [${m.time}] ${m.event}（重要度 ${m.importance}）`).join('\n') || '（无）'}`
   };
 }
 function evolutionPrompt(s, c, charId) {
@@ -2333,7 +2548,10 @@ function evolutionPrompt(s, c, charId) {
   };
 }
 function significancePrompt(s, narrative, kind) {
-  const worldSummary = clampText(storyWorldMarkdown(s), 1600);
+  const worldSummary = storyWorldMarkdown(s, {
+    query: [kind || '', narrative || ''].join(' ').slice(0, 400),
+    budget: scaledStoryBudget(2600)
+  });
   return {
     system: `你是世界事件簿的记录官。世界事件簿只记录对世界产生持久、根本性影响的重大变化，严格限定四类：
 1. 世界地理的重大变化（山崩地裂、河流改道、城市建立/毁灭）
@@ -2361,7 +2579,7 @@ function gapPrompt(s, from, to, subject, role) {
 
 只输出 JSON：
 {"event":"60-120字，写清该角色在这段时间里做了什么、遇到什么","location":"结束时所在完整地点","people":["相关人物"],"importance":1-10,"state":"可选：修为/年龄/伤势/关系等状态变化，没有则空字符串"}`,
-    user: `角色：${charName(s, role)}\n${charProfile(c, '')}\n\n时间段：${from} → ${to}\n\n该角色此前记忆：\n${l2Block(s, role, subject || '', 5)}\n\n世界设定：\n${clampText(storyWorldMarkdown(s), 1400)}`
+    user: `角色：${charName(s, role)}\n${charProfile(c, '')}\n\n时间段：${from} → ${to}\n\n该角色此前记忆：\n${l2Block(s, role, subject || '', 5)}\n\n世界设定：\n${storyWorldMarkdown(s, { query: subject || c.currentGoal || '', budget: scaledStoryBudget(3000) })}`
   };
 }
 function startLocationPrompt(s) {
@@ -2369,7 +2587,7 @@ function startLocationPrompt(s) {
     system: `你是天道系统。请根据世界地理、玩家角色的身份与当前时间，为玩家生成一个合理、具体的起始位置。
 只输出 JSON：{"location":"完整地理层级","reason":"一句话依据"}
 要求：必须符合层级「${locationSchema(s)}」；不得只写世界名；应与角色身份相符，并留出可互动的场景。`,
-    user: `世界：\n${clampText(storyWorldMarkdown(s), 1800)}\n\n玩家角色：\n${charProfile(s.player, '')}\n\n当前世界时间：${s.instance.currentTime}`
+    user: `世界：\n${storyWorldMarkdown(s, { query: [s.player.occupation, s.player.currentGoal].join(' '), budget: scaledStoryBudget(3400) })}\n\n玩家角色：\n${charProfile(s.player, '')}\n\n当前世界时间：${s.instance.currentTime}`
   };
 }
 function welcomePrompt(s) {
@@ -2427,10 +2645,10 @@ async function extractDisclosures(s, narrative, actionText, participants, roundI
   const alive = () => (!roundId || s.messages.some(m => m.roundId === roundId)) && (!token || s.messages.some(m => m.id === token));
   try {
     const p = disclosureExtractPrompt(s, narrative, actionText, participants);
-    const res = await llmChat([
+    const res = await withTimeout(llmChat([
       { role: 'system', content: p.system },
       { role: 'user', content: p.user }
-    ], { kind, story: s, maxTokens: 520, temperature: 0.3, stream: false });
+    ], { kind, story: s, maxTokens: 520, temperature: 0.3, stream: false }), 15000, '披露抽取超时');
     const arr = extractJSON(res.text || '');
     if (!Array.isArray(arr) || !alive()) return [];
     const added = [];
@@ -2673,8 +2891,9 @@ function stripSpoilerSentences(text, hits) {
   const parts = String(text || '').split(/(?<=[。！？!?…])/);
   const kept = parts.filter(p => !hits.some(h => p.includes(h)));
   const out = kept.join('').trim();
-  return out.length >= 40 ? out : '';
+  return out.length >= 24 ? out : '';
 }
+const SPOILER_SAFE_FALLBACK = '四周静了一瞬，某种说不清的气息掠过心头，叫人不敢再往下深想。';
 function spoilerRewritePrompt(s, text, hits) {
   return {
     system: `你是剧情信息边界守卫。下面这段叙事出现了当前阶段还不该被直接说出、命名的概念：${hits.join('、')}。
@@ -2701,9 +2920,14 @@ async function runSpoilerGuard(s, text) {
   }
   if (!out) {
     out = stripSpoilerSentences(text, hits);
-    action = out ? 'strip' : 'keep';
+    if (!out) {
+      out = SPOILER_SAFE_FALLBACK;
+      if (hits.some(h => out.includes(h))) out = '这一幕在沉默中过去，只留下难以言明的余韵。';
+      if (hits.some(h => out.includes(h))) out = '……';
+    }
+    action = 'strip';
   }
-  if (!out) out = text;
+  if (!out) out = SPOILER_SAFE_FALLBACK;
   if (dbgEnabled()) dbgLog({ type: 'spoiler_guard', storyId: s.id, stageId: s.story.stageId, hits, action });
   return { text: out, hits, action };
 }
@@ -2732,7 +2956,7 @@ function worldAuditPrompt(s) {
 ${paths.map(p => '- ' + p).join('\n') || '（无）'}
 
 完整设定：
-${clampText(worldMarkdown(s), 12000)}`
+${balancedWorldForPrompt(s, 12000, '', '完整设定')}`
   };
 }
 function arcSkeletonPrompt(s, audit, requirement) {
@@ -2773,7 +2997,7 @@ function arcSkeletonPrompt(s, audit, requirement) {
 玩家当前身份：${s.player.occupation || '未设定'}；能力：${s.player.abilities || '未设定'}；目标：${s.player.currentGoal || '未设定'}
 当前世界时间：${s.instance.currentTime}
 世界设定：
-${clampText(worldMarkdown(s), 7000)}${req ? `
+${balancedWorldForPrompt(s, 7000, `${s.player.occupation || ''} ${s.player.currentGoal || ''}`, '世界设定')}${req ? `
 
 玩家对整条剧情的明确要求（在不违背世界基础设定与已发生事实的前提下优先满足）：
 ${req}` : ''}`
@@ -2800,7 +3024,7 @@ ${JSON.stringify(st, null, 2)}
 玩家当前状态：${charProfile(s.player, '')}
 当前世界时间：${s.instance.currentTime}
 世界设定（当前可见）：
-${clampText(storyWorldMarkdown(s), 7000)}`
+${storyWorldMarkdown(s, { query: `${st.name || ''} ${st.summary || ''} ${st.userBrief || ''}`, budget: scaledStoryBudget(7000) })}`
   };
 }
 function arcCheckPrompt(s) {
@@ -2981,9 +3205,17 @@ async function planStoryArc(s, opt) {
 
   log('正在审计世界设定…');
   let audit = null;
-  try { audit = await call(worldAuditPrompt(s), 1600, 0.2); } catch (e) { }
+  for (let attempt = 0; attempt < 2 && !audit; attempt++) {
+    try {
+      const a = await call(worldAuditPrompt(s), 1600, attempt ? 0.1 : 0.2);
+      if (a && a.field_meta && typeof a.field_meta === 'object' && Object.keys(a.field_meta).length) audit = a;
+      else if (attempt === 0) log('审计结果不完整，重试一次…');
+    } catch (e) {
+      if (attempt === 0) log('审计请求失败，重试一次…');
+    }
+  }
+  const map = {};
   if (audit && audit.field_meta) {
-    const map = {};
     Object.keys(audit.field_meta).forEach(k => {
       const m = audit.field_meta[k] || {};
       map[k] = {
@@ -2991,9 +3223,25 @@ async function planStoryArc(s, opt) {
         revealAt: String(m.reveal_at || m.revealAt || '')
       };
     });
+  }
+  const fieldPaths = (s.world.fields || []).map(f => f.path).filter(Boolean);
+  const unclassified = fieldPaths.filter(p => !map[p]);
+  if (!audit) {
+    // 审计失败时绝不能把全部设定当成 public：未分类条目先隐藏，玩家可在世界可见性里手动调整。
+    fieldPaths.forEach(p => { map[p] = { visibility: 'hidden', revealAt: '' }; });
+    arc.fieldMeta = map;
+    arc.publicLore = [];
+    arc.auditNotes = [`世界审计失败，${fieldPaths.length} 个条目已默认设为 hidden，避免剧透；可在「世界可见性」中手动调整。`];
+    if (dbgEnabled()) dbgLog({ type: 'arc_audit_failed', storyId: s.id, fields: fieldPaths.length });
+  } else {
+    unclassified.forEach(p => { map[p] = { visibility: 'hidden', revealAt: '' }; });
     arc.fieldMeta = map;
     arc.publicLore = Array.isArray(audit.public_lore) ? audit.public_lore.map(String) : [];
     arc.auditNotes = Array.isArray(audit.notes) ? audit.notes.map(String).slice(0, 20) : [];
+    if (unclassified.length) {
+      arc.auditNotes = arc.auditNotes.concat([`有 ${unclassified.length} 个条目未获审计分类，已默认设为 hidden；可在「世界可见性」中确认。`]);
+      if (dbgEnabled()) dbgLog({ type: 'arc_audit_partial', storyId: s.id, fields: unclassified });
+    }
   }
 
   log('正在生成阶段骨架…');
@@ -3075,10 +3323,20 @@ async function planStoryArc(s, opt) {
   return arc;
 }
 
+function priorStagesBrief(stages, budget) {
+  const list = stages || [];
+  if (!list.length) return '（无；这是第一个阶段）';
+  const total = Math.max(1200, Number(budget) || 5000);
+  const parts = list.map(st => `第 ${st.order} 阶段「${st.name}」：${st.summary || ''}\n认知边界：${JSON.stringify(st.cognition || {})}\n出场限制：${JSON.stringify(st.cast || {})}`);
+  const full = parts.join('\n\n');
+  if (full.length <= total) return full;
+  const per = Math.max(180, Math.floor(total / parts.length) - 12);
+  return parts.map(p => trimTextAtBoundary(p, per, '既往阶段')).join('\n\n');
+}
 function singleStagePrompt(s, o) {
   const opts = o || {};
   const prior = (opts.priorStages || []);
-  const priorText = prior.length ? prior.map(st => `第 ${st.order} 阶段「${st.name}」：${st.summary || ''}\n认知边界：${JSON.stringify(st.cognition || {})}\n出场限制：${JSON.stringify(st.cast || {})}`).join('\n\n') : '（无；这是第一个阶段）';
+  const priorText = priorStagesBrief(prior, 5000);
   const req = String(opts.requirement || '').trim();
   const arc = s.world.storyArc || {};
   return {
@@ -3113,7 +3371,7 @@ function singleStagePrompt(s, o) {
 目标阶段名提示：${opts.nameHint || '（无，可自行命名）'}
 
 既往阶段（必须承接，不得矛盾）：
-${clampText(priorText, 5000)}
+${priorText}
 
 玩家对本阶段的明确要求：
 ${req || '（无额外要求，请依据世界与既往阶段自然推进）'}
@@ -3121,7 +3379,7 @@ ${req || '（无额外要求，请依据世界与既往阶段自然推进）'}
 玩家当前状态：${charProfile(s.player, '')}
 当前世界时间：${s.instance.currentTime}
 世界设定（当前可见）：
-${clampText(storyWorldMarkdown(s), 6500)}`
+${storyWorldMarkdown(s, { query: `${req || ''} ${opts.nameHint || ''} ${arc.logline || ''}`, budget: scaledStoryBudget(6500) })}`
   };
 }
 /** 单独生成一个阶段骨架：可替换既有阶段，或追加到指定位置之后。 */
@@ -3191,23 +3449,32 @@ async function detailStage(s, id) {
   const idx = arc ? arc.stages.findIndex(st => st.id === id) : -1;
   if (idx < 0) return null;
   if (!hasLLM('tiandao', s)) throw new Error('请先配置天道模型');
-  const p = stageDetailPrompt(s, arc.stages[idx]);
-  const res = await llmChat([
-    { role: 'system', content: p.system },
-    { role: 'user', content: p.user }
-  ], { kind: 'tiandao', story: s, maxTokens: 2400, temperature: 0.6, stream: false });
-  const j = extractJSON(res.text || '');
-  const one = j && j.stage ? j.stage : j;
-  if (!one || (!one.summary && !one.name)) throw new Error('模型没有返回可用的阶段细化');
-  const merged = normalizeStoryStage(Object.assign({}, arc.stages[idx], one), idx);
-  merged.id = arc.stages[idx].id;
-  merged.order = arc.stages[idx].order;
-  merged.detailStatus = 'detailed';
-  arc.stages[idx] = merged;
-  s.world.storyArc = arc;
-  saveDB();
-  return merged;
+  detailStage._busy = detailStage._busy || {};
+  const busyKey = s.id + ':' + id;
+  if (detailStage._busy[busyKey]) return null;
+  detailStage._busy[busyKey] = true;
+  try {
+    const p = stageDetailPrompt(s, arc.stages[idx]);
+    const res = await llmChat([
+      { role: 'system', content: p.system },
+      { role: 'user', content: p.user }
+    ], { kind: 'tiandao', story: s, maxTokens: 2400, temperature: 0.6, stream: false });
+    const j = extractJSON(res.text || '');
+    const one = j && j.stage ? j.stage : j;
+    if (!one || (!one.summary && !one.name)) throw new Error('模型没有返回可用的阶段细化');
+    const merged = normalizeStoryStage(Object.assign({}, arc.stages[idx], one), idx);
+    merged.id = arc.stages[idx].id;
+    merged.order = arc.stages[idx].order;
+    merged.detailStatus = 'detailed';
+    arc.stages[idx] = merged;
+    s.world.storyArc = arc;
+    saveDB();
+    return merged;
+  } finally {
+    delete detailStage._busy[busyKey];
+  }
 }
+
 /** 从当前进度重规划未来阶段：保留当前与过去，只替换后续。 */
 async function replanFutureStages(s) {
   if (!s) throw new Error('没有实例');
@@ -3429,18 +3696,12 @@ function addressedNames(s, text) {
   const t = String(text || '');
   return (s.npcs || []).filter(n => n.name && t.includes(n.name));
 }
-/* 玩家点名的已建档 NPC：位置未知时对齐到玩家所在地；不创建任何新角色 */
+/* 玩家点名的已建档 NPC：只返回确实已在玩家所在地的角色，绝不因被提及而传送。 */
 function ensureAddressedNPCs(s, text) {
   const here = s.player.currentLocation || '';
-  const out = [];
-  for (const n of addressedNames(s, text)) {
-    if (!n.currentLocation || isPlaceholderLocation(s, n.currentLocation) || sameLocation(n.currentLocation, here)) {
-      if (here && !sameLocation(n.currentLocation, here)) n.currentLocation = here;
-      out.push(n);
-    }
-  }
-  if (out.length) saveDB();
-  return out.filter(Boolean);
+  if (!here) return [];
+  return addressedNames(s, text).filter(n =>
+    n.currentLocation && !isPlaceholderLocation(s, n.currentLocation) && sameLocation(n.currentLocation, here));
 }
 
 /* ---------------- 世界法则一致性 ----------------
@@ -3514,8 +3775,8 @@ function canInteract(s) {
 function hasAnyLLM(s) { return hasLLM('tiandao', s); }
 
 /* ---------------- 单条 NPC 推理 ---------------- */
-async function inferNPC(s, npc, actionText) {
-  const sys = npcSystemPrompt(s, npc, actionText);
+async function inferNPC(s, npc, actionText, peerReactions) {
+  const sys = npcSystemPrompt(s, npc, actionText, peerReactions);
   if (!hasLLM('character', s)) {
     return {
       id: npc.id, name: npc.name,
@@ -3524,36 +3785,48 @@ async function inferNPC(s, npc, actionText) {
       environment: '', moved: false, location: ''
     };
   }
-  try {
-    const res = await llmChat([
-      { role: 'system', content: sys },
-      { role: 'user', content: `请以 ${npc.name} 的身份回应玩家的行动，只输出 JSON。` }
-    ], { kind: 'character', story: s, maxTokens: 520, temperature: 0.82, stream: false });
-    const j = extractJSON(res.text);
-    if (!j || typeof j !== 'object') throw new Error('bad json');
-    return {
-      id: npc.id, name: npc.name,
-      thought: String(j.thought || ''), speech: String(j.speech || ''),
-      action: String(j.action || ''), environment: String(j.environment || ''),
-      moved: !!j.moved, location: String(j.location || '')
-    };
-  } catch (e) {
-    return {
-      id: npc.id, name: npc.name, thought: '（模型未能给出有效反应）',
-      speech: '', action: `${npc.name}沉默了一瞬。`, environment: '', moved: false, location: ''
-    };
+  let lastErr = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await llmChat([
+        { role: 'system', content: sys },
+        { role: 'user', content: `请以 ${npc.name} 的身份回应玩家的行动，只输出 JSON。` }
+      ], { kind: 'character', story: s, maxTokens: 520, temperature: attempt ? 0.6 : 0.82, stream: false });
+      const j = extractJSON(res.text);
+      if (!j || typeof j !== 'object') throw new Error('bad json');
+      return {
+        id: npc.id, name: npc.name,
+        thought: String(j.thought || ''), speech: String(j.speech || ''),
+        action: String(j.action || ''), environment: String(j.environment || ''),
+        moved: !!j.moved, location: String(j.location || '')
+      };
+    } catch (e) {
+      if (/aborted|abort/i.test(String((e && e.message) || e))) throw e;
+      lastErr = String((e && e.message) || e);
+      if (dbgEnabled()) dbgLog({ type: 'npc_error', storyId: s.id, npc: npc.name, attempt: attempt + 1, err: dbgRedact(lastErr, 160) });
+    }
   }
+  if (dbgEnabled()) dbgLog({ type: 'npc_fallback', storyId: s.id, npc: npc.name, err: dbgRedact(lastErr, 160) });
+  return {
+    id: npc.id, name: npc.name, thought: '（模型未能给出有效反应）',
+    speech: '', action: `${npc.name}沉默了一瞬。`, environment: '', moved: false, location: ''
+  };
 }
-function arbitrate(reactions) {
-  // 规则裁决：同一场景内出现直接争夺/攻击时，按角色能力描述与随机先后裁一次
+function arbitrate(reactions, story) {
+  // 规则裁决：同一场景内出现直接争夺/攻击时，按角色能力描述与稳定顺序裁一次（不在比较器里掷骰或读全局）。
+  const s = story || null;
   const conflictWords = /抢|夺|扑|刺|斩|抓|撞|推开|按住/;
-  const clash = reactions.filter(r => conflictWords.test(r.action || ''));
+  const clash = (reactions || []).filter(r => conflictWords.test(r.action || ''));
   if (clash.length < 2) return reactions;
+  const orderOf = r => Math.max(0, (reactions || []).indexOf(r));
+  const abilityScore = r => {
+    const c = s ? characterById(s, r.id) : null;
+    return /刀|剑|武|快|力|杀/.test((c && (c.abilities || '')) || '') ? 1 : 0;
+  };
   const ordered = reactions.slice().sort((a, b) => {
-    const ca = characterById(activeStory(), a.id), cb = characterById(activeStory(), b.id);
-    const sa = /刀|剑|武|快|力|杀/.test((ca && (ca.abilities || '')) || '') ? 1 : 0;
-    const sb = /刀|剑|武|快|力|杀/.test((cb && (cb.abilities || '')) || '') ? 1 : 0;
-    return (sb - sa) || Math.random() - .5;
+    const diff = abilityScore(b) - abilityScore(a);
+    if (diff) return diff;
+    return (orderOf(a) - orderOf(b)) || String(a.id || '').localeCompare(String(b.id || ''));
   });
   ordered.forEach((r, i) => {
     if (i === 0) r.action = (r.action || '') + '（先一步得手）';
@@ -3588,46 +3861,76 @@ async function soloNarrative(s, actionText, msg) {
 }
 
 /* ---------------- 记忆写入 ---------------- */
-function localMemories(s, narrative, actionText, participants, roundId) {
+function localMemories(s, narrative, actionText, participants, roundId, opt) {
+  const o = opt || {};
   const loc = s.player.currentLocation || '';
   const names = participants.map(p => charName(s, p));
   const imp = /死|杀|血|断|毁|真相|秘密|突破|背叛|盟|宣战|陨落|成神|大火|爆炸/.test(narrative + actionText) ? 8
     : (/攻击|逃|救|告白|决裂|受伤|追|藏/.test(narrative + actionText) ? 6 : 4);
-  const summary = `${s.player.name}：${clampText(actionText.replace(/\s+/g, ' '), 48)}。${clampText(narrative.replace(/\s+/g, ' '), 70)}`;
+  const actionShort = clampText(actionText.replace(/\s+/g, ' '), 48);
+  const narrShort = clampText(narrative.replace(/\s+/g, ' '), 70);
   const out = [];
   for (const p of participants) {
+    const isPlayer = p === 'player';
+    const me = isPlayer ? (s.player.name || '你') : charName(s, p);
+    const others = names.filter(n => n !== me).join('、');
+    // 兜底按角色视角分别写：玩家记住自己的行动与见闻，NPC 记住自己亲历的片段，避免全场同一句话。
+    const event = isPlayer
+      ? `你（${me}）：${actionShort}。${narrShort}`
+      : `你（${me}）当时在场${others ? '，与' + others + '同处一地' : ''}：${s.player.name}${actionShort}；你亲历的经过：${narrShort}`;
     out.push({
-      charId: p, type: 'episodic', time: s.instance.currentTime, location: loc,
-      people: names.filter(n => n !== charName(s, p)), event: summary,
+      charId: p, type: 'episodic', time: s.instance.currentTime, location: o.location || loc,
+      people: names.filter(n => n !== me), event: event.slice(0, 220),
       importance: imp, roundId, stageId: storyModeOn(s) ? s.story.stageId : ''
     });
   }
   return out;
 }
-async function extractMemories(s, narrative, actionText, participants, roundId, token) {
+function resolveMemorySubject(s, rawSubject) {
+  const subj = String(rawSubject == null ? '' : rawSubject).trim();
+  if (!subj) return '';
+  if (subj === 'player' || subj === '玩家' || subj === s.player.name) return 'player';
+  const npc = s.npcs.find(n => n.id === subj || n.name === subj);
+  return npc ? npc.id : '';
+}
+async function extractMemories(s, narrative, actionText, participants, roundId, token, opt) {
+  const o = opt || {};
+  const noPlayer = !!o.noPlayer;
+  const participantsForPrompt = noPlayer ? participants.filter(p => p !== 'player') : participants;
   let mems = [];
+  let modelOk = false;
   if (hasOwnLLM('memory', s)) {
     try {
-      const p = memoryExtractPrompt(s, narrative, actionText, participants);
-      const res = await llmChat([
+      const p = memoryExtractPrompt(s, narrative, actionText, participantsForPrompt, { noPlayer });
+      const res = await withTimeout(llmChat([
         { role: 'system', content: p.system },
         { role: 'user', content: p.user }
-      ], { kind: 'memory', story: s, maxTokens: 700, temperature: 0.4, stream: false });
+      ], { kind: 'memory', story: s, maxTokens: 700, temperature: 0.4, stream: false }), 15000, '记忆提取超时');
       const arr = extractJSON(res.text);
       if (Array.isArray(arr)) {
-        mems = arr.filter(x => x && x.subject && x.event).slice(0, 4).map(x => ({
-          charId: x.subject === 'player' ? 'player' : (s.npcs.some(n => n.id === x.subject || n.name === x.subject) ? (s.npcs.find(n => n.id === x.subject || n.name === x.subject) || {}).id : 'player'),
-          type: 'episodic', time: x.time || s.instance.currentTime, location: x.location || s.player.currentLocation || '',
-          people: Array.isArray(x.people) ? x.people : [], event: String(x.event).slice(0, 220),
-          importance: Math.max(1, Math.min(10, parseInt(x.importance, 10) || 5)), roundId,
-          stageId: storyModeOn(s) ? s.story.stageId : ''
-        }));
+        modelOk = true;
+        mems = arr.map(x => {
+          if (!x || !x.event) return null;
+          const charId = resolveMemorySubject(s, x.subject);
+          if (!charId) return null;
+          if (noPlayer && charId === 'player') return null;
+          return {
+            charId, type: 'episodic', time: x.time || s.instance.currentTime, location: x.location || s.player.currentLocation || '',
+            people: Array.isArray(x.people) ? x.people : [], event: String(x.event).slice(0, 220),
+            importance: Math.max(1, Math.min(10, parseInt(x.importance, 10) || 5)), roundId,
+            stageId: storyModeOn(s) ? s.story.stageId : ''
+          };
+        }).filter(Boolean).slice(0, 4);
       }
     } catch (e) { }
   }
   const alive = () => (!roundId || s.messages.some(m => m.roundId === roundId)) && (!token || s.messages.some(m => m.id === token));
   if (!alive()) return [];
-  if (!mems.length) mems = localMemories(s, narrative, actionText, participants, roundId);
+  if (!modelOk) {
+    mems = typeof o.local === 'function'
+      ? o.local()
+      : localMemories(s, narrative, actionText, participants, roundId);
+  }
   if (!alive()) return [];
   mems.forEach(m => addMemory(s, m));
   return mems;
@@ -3636,10 +3939,10 @@ async function judgeSignificance(s, narrative, kind, roundId) {
   if (!hasLLM('tiandao', s)) return null;
   try {
     const p = significancePrompt(s, narrative, kind);
-    const res = await llmChat([
+    const res = await withTimeout(llmChat([
       { role: 'system', content: p.system },
       { role: 'user', content: p.user }
-    ], { kind: 'tiandao', story: s, maxTokens: 220, temperature: 0.2, stream: false });
+    ], { kind: 'tiandao', story: s, maxTokens: 220, temperature: 0.2, stream: false }), 20000, '世界事件判定超时');
     const j = extractJSON(res.text);
     if (!j || !j.significant) return null;
     const people = Array.isArray(j.people) && j.people.length
@@ -3662,8 +3965,12 @@ async function maybeEvolve(s, participants, roundId) {
     const high = memoriesOf(s, id).filter(m => m.importance >= 7);
     if (high.length < 5) continue;
     if (!hasLLM('character', s)) continue;
+    // 只有自上次评估后出现了新的高重要性记忆才再次评估，避免同一批记忆反复触发。
+    const latestTs = high.reduce((mx, m) => Math.max(mx, Number(m.ts) || 0), 0);
+    if (c.lastEvalMemoryTs != null && latestTs <= c.lastEvalMemoryTs) continue;
     if (c.lastEvalAt && nowTs() - c.lastEvalAt < 10 * 60 * 1000) continue;
     c.lastEvalAt = nowTs();
+    c.lastEvalMemoryTs = latestTs;
     try {
       const p = evolutionPrompt(s, c, id);
       const res = await llmChat([
@@ -3672,20 +3979,23 @@ async function maybeEvolve(s, participants, roundId) {
       ], { kind: 'character', story: s, maxTokens: 420, temperature: 0.4, stream: false });
       const j = extractJSON(res.text);
       if (!j || !j.should_evolve) continue;
-      const before = { personality: c.personality, currentGoal: c.currentGoal, emotion: c.emotion, beliefs: c.beliefs, abilities: c.abilities };
+      const before = { personality: c.personality, currentGoal: c.currentGoal, emotion: c.emotion, beliefs: c.beliefs, abilities: c.abilities, relationships: c.relationships };
       if (j.personality_change) c.personality = j.personality_change;
       if (j.goal_change) c.currentGoal = j.goal_change;
       if (j.emotion) c.emotion = j.emotion;
       if (j.belief_change) c.beliefs = j.belief_change;
       if (j.abilities_change) c.abilities = j.abilities_change;
       if (j.relationships_change) c.relationships = j.relationships_change;
-      let traitId = '';
-      if (j.appearance_change) traitId = addCharacterTrait(s, c, 'appearance', j.appearance_change, roundId) || '';
+      const traitIds = [];
+      if (j.appearance_change) {
+        const tid = addCharacterTrait(s, c, 'appearance', j.appearance_change, roundId);
+        if (tid) traitIds.push(tid);
+      }
       if (j.habit_change) {
         const lastMins = c.lastHabitAt ? worldMinutesBetween(c.lastHabitAt, s.instance.currentTime) : Infinity;
         if (lastMins >= 43200) {
           const hid = addCharacterTrait(s, c, 'habit', j.habit_change, roundId);
-          if (hid) { traitId = hid; c.lastHabitAt = s.instance.currentTime; }
+          if (hid) { traitIds.push(hid); c.lastHabitAt = s.instance.currentTime; }
         }
       }
       c.evolutionVersion = (c.evolutionVersion || 1) + 1;
@@ -3693,7 +4003,7 @@ async function maybeEvolve(s, participants, roundId) {
       s.evolutions.unshift({
         id: uid('evo'), npcId: id, name: c.name, time: s.instance.currentTime,
         changeType: j.change_type || 'personality', description: clampText(j.description || '', 160),
-        trigger: clampText(j.trigger_reason || '', 120), traitId,
+        trigger: clampText(j.trigger_reason || '', 120), traitId: traitIds[0] || '', traitIds,
         before, after: { personality: c.personality, currentGoal: c.currentGoal, emotion: c.emotion, beliefs: c.beliefs, abilities: c.abilities, relationships: c.relationships }, ts: nowTs()
       });
       if (s.evolutions.length > 80) s.evolutions = s.evolutions.slice(0, 60);
@@ -3732,6 +4042,9 @@ async function runRound(s, { actionText, roundId, userMsg, refresh }) {
   if (!refresh) s.messages.push(reply);
   else s.messages.push(reply);
   saveDB(); renderMessages();
+  const roundStartLoc = s.player.currentLocation;
+  const l1CountBefore = (s.working && Array.isArray(s.working.l1)) ? s.working.l1.length : 0;
+  let committed = false;
   try {
     // 先解析移动意图：目的地确定后，同场景角色才是目的地的那些人
     const startLoc = s.player.currentLocation;
@@ -3742,10 +4055,14 @@ async function runRound(s, { actionText, roundId, userMsg, refresh }) {
         addL1(s, roundId, 'player', `你从${startLoc || '未知'}来到${dest}。`);
       }
     }
-    ensureAddressedNPCs(s, actionText);
     const npcs = sceneNPCs(s).slice(0, MAX_SCENE_REACTIONS);
-    const reactions = (await Promise.all(npcs.map(n => inferNPC(s, n, actionText)))).filter(Boolean);
-    const ordered = reactions.length > 1 ? arbitrate(reactions) : reactions;
+    // 同场 NPC 依次推演，并把已推演角色的言行传给后面的 NPC，形成相互感知。
+    const reactions = [];
+    for (const n of npcs) {
+      const r = await inferNPC(s, n, actionText, reactions.slice());
+      if (r) reactions.push(r);
+    }
+    const ordered = reactions.length > 1 ? arbitrate(reactions, s) : reactions;
     let raw = '';
     if (ordered.length) raw = await weaveNarrative(s, actionText, ordered, reply);
     else raw = await soloNarrative(s, actionText, reply);
@@ -3805,6 +4122,7 @@ async function runRound(s, { actionText, roundId, userMsg, refresh }) {
     }
 
     finishMessage(s, reply, narrative);
+    committed = true;
     if (s.id === DB.activeId) { renderLeft(); renderHeader(); }
 
     // L1 工作记忆
@@ -3848,6 +4166,11 @@ async function runRound(s, { actionText, roundId, userMsg, refresh }) {
     saveDB();
     renderHeader();
   } catch (e) {
+    // 本轮没有成功落定：回滚预移动与预写入的 L1，避免失败请求改动世界状态。
+    if (!committed) {
+      s.player.currentLocation = roundStartLoc;
+      if (s.working && Array.isArray(s.working.l1)) s.working.l1 = s.working.l1.slice(0, l1CountBefore);
+    }
     const isStop = /aborted|abort/i.test(e && e.message);
     if (isStop) {
       if (reply.text && reply.text.trim()) finishMessage(s, reply, maskStream(reply.text));
@@ -3914,9 +4237,13 @@ function revertEvolution(s, evoId) {
     c.age = b.age;
     resetAgeAnchor(s, c);
   }
-  if (evo.traitId) {
-    if (Array.isArray(c.appearanceTraits)) c.appearanceTraits = c.appearanceTraits.filter(t => t.id !== evo.traitId);
-    if (Array.isArray(c.habitTraits)) c.habitTraits = c.habitTraits.filter(t => t.id !== evo.traitId);
+  const traitIds = Array.from(new Set(
+    [].concat(evo.traitIds || [], evo.traitId ? [evo.traitId] : []).filter(Boolean)
+  ));
+  if (traitIds.length) {
+    const drop = t => !traitIds.includes(t.id);
+    if (Array.isArray(c.appearanceTraits)) c.appearanceTraits = c.appearanceTraits.filter(drop);
+    if (Array.isArray(c.habitTraits)) c.habitTraits = c.habitTraits.filter(drop);
   }
   let removed = 0;
   s.evolutions = s.evolutions.filter((e, i) => {
@@ -4267,17 +4594,26 @@ async function autonomousTick(s) {
     }
     const roundId = uid('r');
     if (dbgEnabled()) dbgLog({ type: 'auto', storyId: s.id, roundId, npc: npc.name, location: npc.currentLocation || loc, len: text.length, head: dbgRedact(text, 200) });
-    s.messages.push({
+    const msg = {
       id: uid('m'), role: 'npc', kind: 'autonomous', speaker: npc.name,
       text, ts: nowTs(), time: s.instance.currentTime, roundId
-    });
+    };
+    s.messages.push(msg);
     addL1(s, roundId, npc.id, `你${clampText(text, 100)}`);
     if (sameLocation(npc.currentLocation, playerLoc)) addL1(s, roundId, 'player', `你看见${npc.name}${clampText(text, 80)}`);
-    addMemory(s, {
-      charId: npc.id, type: 'episodic', time: s.instance.currentTime, location: npc.currentLocation || loc,
-      people: sceneNPCsList.map(n => n.name), event: clampText(text.replace(/\s+/g, ' '), 200),
-      importance: /死|杀|血|断|毁|真相|秘密|突破|背叛|盟|宣战|陨落/.test(text) ? 8 : 3, roundId
-    });
+    // 自主行为与玩家互动走同一条记忆 Agent 管线；无可用记忆模型时才用本地兜底。
+    extractMemories(s, text, `${npc.name}在无人推动时自行行动。`, [npc.id], roundId, msg.id, {
+      noPlayer: true,
+      local: () => [{
+        charId: npc.id, type: 'episodic', time: s.instance.currentTime, location: npc.currentLocation || loc,
+        people: sceneNPCsList.map(n => n.name), event: clampText(text.replace(/\s+/g, ' '), 200),
+        importance: /死|杀|血|断|毁|真相|秘密|突破|背叛|盟|宣战|陨落/.test(text) ? 8 : 3,
+        roundId, stageId: storyModeOn(s) ? s.story.stageId : ''
+      }]
+    }).then(() => {
+      saveDB();
+      if (s.id === DB.activeId) renderRight();
+    }).catch(() => { });
     judgeSignificance(s, text, 'NPC 自主行为', roundId).then(ev => {
       if (ev) { saveDB(); if (s.id === DB.activeId) renderRight(); }
     }).catch(() => { });
@@ -4359,14 +4695,8 @@ function startTick() {
 
 /* ---------------- 记忆巩固 ---------------- */
 function consolidateLocal(s, silent) {
-  for (const id of ['player', ...s.npcs.map(n => n.id)]) {
-    const list = memoriesOf(s, id);
-    if (list.length > 260) {
-      list.sort((a, b) => (b.importance + memoryRecency(s, b)) - (a.importance + memoryRecency(s, a)));
-      const keep = new Set(list.slice(0, 220).map(m => m.id));
-      s.memories = s.memories.filter(m => m.charId !== id || keep.has(m.id));
-    }
-  }
+  // 与全局淘汰共用同一套评分和稳定并列规则。
+  pruneMemories(s, true);
   // 本地书签：把最近情景记忆抽象成一条状态书签
   for (const id of ['player', ...s.npcs.map(n => n.id)]) {
     const recent = memoriesOf(s, id).slice(0, 3);
@@ -4380,10 +4710,15 @@ function consolidateLocal(s, silent) {
   saveDB();
   if (!silent) toast('记忆已整理');
 }
-async function refreshBookmarksLLM(s) {
+async function refreshBookmarksLLM(s, opts) {
+  const silent = !!(opts && opts.silent);
   if (!hasOwnLLM('memory', s)) { consolidateLocal(s, false); return; }
+  if (refreshBookmarksLLM._busy) return;
+  refreshBookmarksLLM._busy = true;
   let ok = 0;
+  try {
   for (const id of ['player', ...sceneNPCs(s).map(n => n.id)]) {
+    if (!memoriesOf(s, id).length) continue;
     try {
       const p = bookmarkPrompt(s, id);
       const res = await llmChat([{ role: 'system', content: p.system }, { role: 'user', content: p.user }],
@@ -4391,16 +4726,38 @@ async function refreshBookmarksLLM(s) {
       const arr = extractJSON(res.text);
       const items = Array.isArray(arr) ? arr.filter(x => x && x.question).slice(0, 6) : [];
       if (items.length) {
-        s.bookmarks = s.bookmarks.filter(b => b.charId !== id);
-        items.forEach(x => {
-          addBookmark(s, { charId: id, type: ['concept', 'state', 'behavioral'].includes(x.type) ? x.type : 'concept', question: String(x.question).slice(0, 90), answer: String(x.answer || '').slice(0, 260) });
-        });
+        // 保留手动修正的书签（manual）；模型新条目按问题去重后合并，旧自动书签若未被覆盖也保留。
+        const existing = s.bookmarks.filter(b => b.charId === id);
+        const manual = existing.filter(b => b.manual);
+        const oldAuto = existing.filter(b => !b.manual);
+        const next = manual.slice();
+        const usedQ = new Set(next.map(b => String(b.question || '').trim()));
+        for (const x of items) {
+          const q = String(x.question || '').trim().slice(0, 90);
+          if (!q || usedQ.has(q)) continue;
+          usedQ.add(q);
+          next.push({
+            id: uid('bm'), charId: id, type: ['concept', 'state', 'behavioral'].includes(x.type) ? x.type : 'concept',
+            question: q, answer: String(x.answer || '').slice(0, 260),
+            time: s.instance.currentTime, roundId: lastUserRoundId(s), ts: nowTs()
+          });
+        }
+        for (const b of oldAuto) {
+          const q = String(b.question || '').trim();
+          if (usedQ.has(q)) continue;
+          usedQ.add(q);
+          next.push(b);
+        }
+        s.bookmarks = s.bookmarks.filter(b => b.charId !== id).concat(next.slice(0, 60));
         ok++;
       }
     } catch (e) { }
   }
   saveDB();
-  toast(ok ? '语义书签已更新' : '书签更新失败，已保留原书签', !!ok);
+  if (!silent) toast(ok ? '语义书签已更新' : '还没有可整理的情景记忆', !!ok);
+  } finally {
+    refreshBookmarksLLM._busy = false;
+  }
 }
 
 /* ============================================================
@@ -5868,7 +6225,7 @@ function pageBookmarkEdit(s, id) {
     onAction: () => {
       const q = $('#bQ', page).value.trim(), a = $('#bA', page).value.trim();
       if (!q || !a) { toast('问题和结论都不能为空', false); return; }
-      b.question = q; b.answer = a; b.type = $('#bType', page).value;
+      b.question = q; b.answer = a; b.type = $('#bType', page).value; b.manual = true;
       saveDB(); close(); renderRight(); toast('书签已修正');
     }
   });
@@ -6116,6 +6473,25 @@ function cardFromPreset(p) {
     { id: uid('npc'), evolutionVersion: 1, lastEvolutionAt: '' }));
   return worldCardForExport({ world, player, npcs, createdAt: nowTs() });
 }
+/** 旧版内置九州卡仍使用江砚时，升级为当前预设角色；用户已改角色则不覆盖。 */
+function syncBuiltinPresetCard() {
+  const p = PRESETS[0];
+  if (!p) return false;
+  const card = cardFromPreset(p);
+  let changed = false;
+  (DB.cards || []).forEach(rec => {
+    const c = rec.card || {};
+    if (c.name === p.name && c.protagonist && c.protagonist.name === '江砚') {
+      rec.card = JSON.parse(JSON.stringify(card));
+      rec.cardId = cardContentId(rec.card);
+      rec.source = 'preset';
+      rec.updatedAt = nowTs();
+      changed = true;
+    }
+  });
+  if (changed) saveDB();
+  return changed;
+}
 function seedPresetCards() {
   if (DB.presetsSeeded) return false;
   DB.presetsSeeded = true;
@@ -6138,6 +6514,7 @@ function seedPresetCards() {
 /** 旧数据升级：给已有的实例补一张世界卡，但不覆盖用户已删除的卡。 */
 function migrateCards() {
   seedPresetCards();
+  syncBuiltinPresetCard();
   let changed = false;
   // 旧版可能把剧情阶段写进了世界卡；载入后统一剥离，阶段只保留在各个实例里。
   (DB.cards || []).forEach(c => {
@@ -7340,6 +7717,7 @@ function pageStoryPlan(s, opt) {
     }
     const dt = e.target.closest('[data-stage-detail]');
     if (dt) {
+      if (STORY_PLAN_STATE.busy) return;
       try {
         STORY_PLAN_STATE.msg = '正在细化…'; STORY_PLAN_STATE.busy = true; draw();
         await detailStage(s, dt.dataset.stageDetail);
@@ -7585,11 +7963,14 @@ function pageStory(s) {
     if (ed) { pageStageEdit(s, ed.dataset.stageEdit, draw); return; }
     const dt = e.target.closest('[data-stage-detail]');
     if (dt) {
+      if (s._detailBusy) { toast('正在细化…'); return; }
+      s._detailBusy = true;
       try {
         toast('正在细化…');
         await detailStage(s, dt.dataset.stageDetail);
         saveDB(); draw(); toast('已细化');
       } catch (err) { toast('细化失败：' + err.message, false); }
+      finally { s._detailBusy = false; }
       return;
     }
     if (e.target.closest('#storyReplan')) {
@@ -8076,7 +8457,7 @@ function bindUI() {
     const s = activeStory();
     if (document.hidden) {
       if (s) {
-        if (hasOwnLLM('memory', s)) refreshBookmarksLLM(s).catch(() => { });
+        if (hasOwnLLM('memory', s)) refreshBookmarksLLM(s, { silent: true }).catch(() => { });
         else consolidateLocal(s, true);
         saveNow();
       }
@@ -8600,6 +8981,7 @@ function boot() {
   }
   encryptStoredSecrets();
   seedPresetCards();
+  syncBuiltinPresetCard();
   applyBg();
   syncCharacterAges(activeStory());
   renderAll();

@@ -79,10 +79,10 @@ function llmCfg(kind, story) {
   return c;
 }
 function hasLLM(kind, story) { return llmRefCandidates(kind || 'tiandao', story).length > 0; }
+/** 该槽位只要解析出可用模型（含默认的“跟随天道”）就算可用。 */
 function hasOwnLLM(kind, story) {
   if (!kind || kind === 'tiandao') return hasLLM('tiandao', story);
-  const ref = llmRefOf(kind, story);
-  return !!ref && ref !== 'tiandao' && llmRefCandidates(kind, story).length > 0;
+  return hasLLM(kind, story);
 }
 function normBase(ep) { return String(ep || '').trim().replace(/\/+$/, ''); }
 function openaiUrl(ep) {
@@ -199,10 +199,15 @@ function parseModelList(raw) {
   if (!ids.length) throw new Error('接口没有返回可用的模型列表');
   return ids.sort((a, b) => a.localeCompare(b));
 }
-/** 按 base URL + Key 拉取模型列表。 */
+/** 按 base URL + Key 拉取模型列表。同一接口 10 分钟内复用结果。 */
+const MODEL_CACHE = new Map();
+const MODEL_CACHE_TTL = 10 * 60 * 1000;
 async function listModels(cfg) {
   if (!cfg || !cfg.endpoint) throw new Error('请先填写 Endpoint');
   if (!cfg.apiKey) throw new Error('请先填写 API Key');
+  const cacheKey = cfg.endpoint + '\u0001' + cfg.apiKey;
+  const cached = MODEL_CACHE.get(cacheKey);
+  if (cached && Date.now() - cached.ts < MODEL_CACHE_TTL) return cached.ids.slice();
   const primary = modelsUrl(cfg.endpoint);
   const base = normBase(cfg.endpoint).replace(/\/(chat\/completions|completions|messages)$/i, '');
   const fallback = /\/models$/i.test(base) ? '' : base + '/models';
@@ -225,6 +230,8 @@ async function listModels(cfg) {
     catch (e2) { throw firstErr; }
   }
   const ids = parseModelList(raw);
+  if (MODEL_CACHE.size >= 8) MODEL_CACHE.delete(MODEL_CACHE.keys().next().value);
+  MODEL_CACHE.set(cacheKey, { ts: Date.now(), ids: ids.slice() });
   if (typeof dbgEnabled === 'function' && dbgEnabled()) {
     dbgLog({ type: 'models', url: used, count: ids.length, sample: ids.slice(0, 20).join(', ') });
   }
@@ -479,7 +486,8 @@ async function llmChat(messages, opt = {}) {
       lastErr = e;
       if (dbgOn) dbgLog({ type: 'llm_result', agent: kindName, ok: false, err: String((e && e.message) || e), apiId: cand.apiId });
       const msg = String((e && e.message) || '');
-      if (i >= attempts - 1 || /abort|cancel|停止/i.test(msg)) break;
+      if (i >= attempts - 1 || /abort|cancel|停止/i.test(msg)
+        || /failed to connect|timed out|timeout|ConnectException|EHOSTUNREACH/i.test(msg)) break;
       await new Promise(r => setTimeout(r, 500));
     }
   }
@@ -547,11 +555,68 @@ function memoryRecency(s, m) {
   const days = mins / 1440;
   return 1 / (1 + days / 14);
 }
+/* 记忆保留 / 淘汰统一使用同一套评分与稳定的并列规则。 */
+function memoryKeepScore(s, m) {
+  return (Number(m && m.importance) || 0) + memoryRecency(s, m) * 2 + (m && m.type === 'semantic' ? 0.3 : 0);
+}
+function sortMemoriesForKeep(s, list) {
+  return (list || []).slice().sort((a, b) =>
+    (memoryKeepScore(s, b) - memoryKeepScore(s, a))
+    || ((Number(b.ts) || 0) - (Number(a.ts) || 0))
+    || String(a.id || '').localeCompare(String(b.id || '')));
+}
+function pruneMemories(s, perChar) {
+  if (!s || !Array.isArray(s.memories)) return;
+  if (s.memories.length > 900) s.memories = sortMemoriesForKeep(s, s.memories).slice(0, 600);
+  if (!perChar) return;
+  for (const id of Array.from(new Set(s.memories.map(m => m.charId)))) {
+    const list = s.memories.filter(m => m.charId === id);
+    if (list.length > 260) {
+      const keep = new Set(sortMemoriesForKeep(s, list).slice(0, 220).map(m => m.id));
+      s.memories = s.memories.filter(m => m.charId !== id || keep.has(m.id));
+    }
+  }
+}
+/* 检索用停用 bigram：常见虚词组合不参与相关性打分 */
+const STOP_BIGRAMS = new Set([
+  '什么', '怎么', '这个', '那个', '一个', '一些', '我们', '你们', '他们', '她们', '它们', '自己',
+  '没有', '不是', '可以', '已经', '因为', '所以', '但是', '而且', '就是', '还是', '然后', '如果',
+  '虽然', '不过', '这些', '那些', '这里', '那里', '时候', '现在', '之前', '之后', '起来', '出来',
+  '过来', '下来', '上去', '下去', '进去', '回去', '回来', '有点', '一直', '可能', '应该', '需要',
+  '进行', '关于', '对于', '由于', '以及', '或者', '并且', '于是', '只是', '只有', '还有', '也是',
+  '都是', '不要', '不能', '不会', '一样', '这样', '那样', '怎样', '为什么', '哪里', '哪个', '多少'
+]);
+function contentBigrams(t) {
+  const all = bigrams(t);
+  const out = all.filter(g => !STOP_BIGRAMS.has(g));
+  return out.length ? out : all;
+}
+/* 语料内 IDF 加权的 bigram 命中率：query 与候选文本共享的越少见的 bigram 权重越高 */
+function idfMatchScores(queryGrams, docsGrams) {
+  const qSet = Array.from(new Set(queryGrams || []));
+  if (!qSet.length) return (docsGrams || []).map(() => 0);
+  const sets = (docsGrams || []).map(g => g instanceof Set ? g : new Set(g || []));
+  const N = sets.length;
+  const df = new Map();
+  for (const set of sets) for (const g of qSet) if (set.has(g)) df.set(g, (df.get(g) || 0) + 1);
+  const w = new Map(qSet.map(g => [g, Math.log(1 + (N + 1) / ((df.get(g) || 0) + 1))]));
+  const totalW = qSet.reduce((n, g) => n + w.get(g), 0) || 1;
+  return sets.map(set => {
+    let hit = 0;
+    for (const g of qSet) if (set.has(g)) hit += w.get(g);
+    return hit / totalW;
+  });
+}
 function retrieveMemories(s, charId, query, limit) {
   const curLoc = characterById(s, charId)?.currentLocation || '';
   const list = s.memories.filter(m => m.charId === charId);
-  const scored = list.map(m => {
-    let sc = keywordScore(query || '', [m.event, m.location, (m.people || []).join(' ')].join(' ')) * 2.4;
+  if (!list.length) return [];
+  const qGrams = contentBigrams(query || '');
+  const rel = qGrams.length
+    ? idfMatchScores(qGrams, list.map(m => new Set(contentBigrams([m.event, m.location, (m.people || []).join(' ')].join(' ')))))
+    : list.map(() => 0);
+  const scored = list.map((m, i) => {
+    let sc = rel[i] * 2.4;
     sc += memoryRecency(s, m) * 0.7 + (m.importance / 10) * 0.9;
     if (m.type === 'semantic') sc += 0.35;
     if (curLoc && m.location && (m.location.includes(curLoc) || curLoc.includes(m.location))) sc += 0.5;
@@ -559,13 +624,16 @@ function retrieveMemories(s, charId, query, limit) {
     return { m, sc };
   });
   scored.sort((a, b) => b.sc - a.sc);
-  const out = scored.slice(0, limit).map(x => x.m);
-  out.forEach(m => { m.hits = (m.hits || 0) + 1; });
-  return out;
+  return scored.slice(0, limit).map(x => x.m);
 }
 function retrieveBookmarks(s, charId, query, limit) {
-  return s.bookmarks.filter(b => b.charId === charId)
-    .map(b => ({ b, sc: keywordScore(query || '', b.question + ' ' + b.answer) + (b.type === 'state' ? .2 : 0) }))
+  const list = s.bookmarks.filter(b => b.charId === charId);
+  if (!list.length) return [];
+  const qGrams = contentBigrams(query || '');
+  const rel = qGrams.length
+    ? idfMatchScores(qGrams, list.map(b => new Set(contentBigrams(b.question + ' ' + b.answer))))
+    : list.map(() => 0);
+  return list.map((b, i) => ({ b, sc: rel[i] + (b.type === 'state' ? .2 : 0) }))
     .sort((x, y) => y.sc - x.sc).slice(0, limit).map(x => x.b);
 }
 function characterById(s, id) {
@@ -586,10 +654,7 @@ function addMemory(s, m) {
   const mem = normalizeMemory(m);
   s.memories.unshift(mem);
   if (typeof dbgEnabled === 'function' && dbgEnabled() && mem.roundId) dbgLog({ type: 'memory', storyId: s.id, roundId: mem.roundId, charId: mem.charId, importance: mem.importance, event: dbgRedact(mem.event, 160) });
-  if (s.memories.length > 900) {
-    s.memories.sort((a, b) => (b.importance + memoryRecency(s, b)) - (a.importance + memoryRecency(s, a)));
-    s.memories = s.memories.slice(0, 600);
-  }
+  if (s.memories.length > 900) pruneMemories(s, false);
   return mem;
 }
 function trimMessages(s) {
