@@ -1,0 +1,1 @@
+0.1.5: fix context, memory, evolution, and autonomy issues across the three agents; NPC autonomy memories now use the memory agent; Jiuzhou player updated to Shenyuan.

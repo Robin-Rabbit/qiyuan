@@ -29,7 +29,7 @@ F-Droid 通过 GitLab 上的 `fdroiddata` 仓库合并请求收录应用：
 ```yaml
 Builds:
   - versionName: 0.1.5
-    versionCode: 6
+    versionCode: 9
     commit: v0.1.5
     gradle:
       - yes
