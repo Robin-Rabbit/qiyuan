@@ -1,7 +1,7 @@
 /* ============================================================
    一、运行常量 · 世界预设 · 时间引擎 · 数据模型
    ============================================================ */
-const APP_VERSION = '0.1.5';
+const APP_VERSION = '0.1.6';
 const SCHEMA_VERSION = 4;
 const TICK_MS = 30000;          // 现实 30 秒一个时间线 tick
 const AUTONOMY_MIN = 30;        // 每推进 30 世界分钟，尝试一次 NPC 自主行为
@@ -877,12 +877,31 @@ function normalizeStory(raw) {
       event: x, importance: 4, ts: nowTs() - i * 1000
     }));
   }
-  const messages = (Array.isArray(r.messages) ? r.messages.map((m, i) => ({
+  const rawMessages = Array.isArray(r.messages) ? r.messages : [];
+  const messages = rawMessages.filter(m => !(m && m.kind === 'autonomous')).map((m, i) => ({
     id: m.id || uid('m'), role: m.role === 'user' ? 'user' : (m.role === 'npc' ? 'npc' : (m.role === 'system' ? 'system' : 'assistant')),
     text: stripMetaBlocks(String(m.text || '')), ts: m.ts || nowTs() - (r.messages.length - i) * 1000,
     time: m.time || inst.currentTime, kind: m.kind || (m.role === 'user' ? 'action' : 'narrative'),
     speaker: m.speaker || '', roundId: m.roundId || '', pending: false
-  })) : []).filter(m => m.role === 'user' || String(m.text || '').trim());
+  })).filter(m => m.role === 'user' || String(m.text || '').trim());
+  const cleanAuto = m => {
+    if (!m) return null;
+    const rawText = String(m.text || '');
+    const text = typeof sanitizeAutonomousText === 'function' ? sanitizeAutonomousText(rawText) : stripMetaBlocks(rawText);
+    if (!text) return null;
+    const speaker = m.speaker || '';
+    const npc = npcs.find(n => n.name === speaker);
+    return {
+      id: m.id || uid('auto'), npcId: m.npcId || (npc && npc.id) || '', speaker, text,
+      location: m.location || (npc && npc.currentLocation) || '',
+      time: m.time || inst.currentTime, ts: m.ts || nowTs(), roundId: m.roundId || ''
+    };
+  };
+  const autoLog = [];
+  (Array.isArray(r.autoLog) ? r.autoLog : []).forEach(m => { const a = cleanAuto(m); if (a) autoLog.push(a); });
+  // 兼容 0.1.5 及更早存档：自主行为曾写入前台 messages，载入时迁回后台 autoLog，不再进入聊天界面。
+  rawMessages.forEach(m => { if (m && m.kind === 'autonomous') { const a = cleanAuto(m); if (a) autoLog.push(a); } });
+  autoLog.sort((a, b) => (a.ts || 0) - (b.ts || 0));
 
   initCharacterAge(inst, p);
   npcs.forEach(n => initCharacterAge(inst, n));
@@ -893,6 +912,7 @@ function normalizeStory(raw) {
     world, player: p, npcs,
     instance: inst,
     messages,
+    autoLog: autoLog.slice(-20),
     working: { l1: Array.isArray(r.working && r.working.l1) ? r.working.l1.slice(-30) : [] },
     memories,
     bookmarks: Array.isArray(r.bookmarks) ? r.bookmarks.map(b => Object.assign({ id: uid('bm'), charId: 'player', type: 'concept', question: '', answer: '', ts: nowTs() }, b)) : [],

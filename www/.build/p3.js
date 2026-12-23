@@ -400,11 +400,8 @@ function recentDialogue(s, limit, loc) {
   const msgs = s.messages.filter(m => {
     if (!m || !m.text || !m.text.trim() || m.pending) return false;
     if (m.role === 'system') return false;
-    if (['note', 'jump', 'stage', 'stale'].includes(m.kind)) return false;
-    if (m.kind === 'autonomous') {
-      const n = (s.npcs || []).find(x => x.name === m.speaker);
-      if (n && here && !sameLocation(n.currentLocation, here)) return false;
-    }
+    // 自主行为属于后台日志，不进入前景对话上下文。
+    if (['note', 'jump', 'stage', 'stale', 'autonomous'].includes(m.kind)) return false;
     return true;
   }).slice(-limit);
   if (!msgs.length) return '（暂无）';
@@ -451,19 +448,20 @@ function eventsBlock(s, limit, query) {
 function locationSchema(s) {
   return s.world.locationSchema || '域 → 城/镇 → 场所 → 具体位置（必须写完整的四级地理层级）';
 }
-function locationBlockInstruction(s, currentLoc) {
+function locationBlockInstruction(s, currentLoc, who) {
+  const actor = who || '玩家';
   return `【位置块 · 系统元数据】
-正文写完后另起一行，严格输出下面三行，不加注释、不加引号、不用箭头：
+正文写完后另起一行，严格输出下面三行，不用 Markdown 代码块、不加注释、不加引号、不用箭头：
 <<<LOCATION>>>
 moved: true 或 false
 location: 完整地理层级
 <<<END>>>
-- moved 只在玩家本段确实移动到新地点时为 true；没有移动时为 false，location 原样重复当前位置。
-- 玩家谈论 NPC 的去向、回忆、听说、猜测或提问时，moved 必须为 false；不得把玩家提到的地点当成玩家自己的目的地。
+- moved 只在${actor}本段确实移动到新地点时为 true；没有移动时为 false，location 原样重复当前位置。
+- ${actor}谈论他人（NPC 或玩家）的去向、回忆、听说、猜测或提问时，moved 必须为 false；不得把提到的地点当成自己的目的地。
 - location 只写最终所在地，禁止写成“A地点→B地点”。
 - 位置必须符合层级：${locationSchema(s)}
-- 当前玩家位置：${currentLoc || '尚未定位'}。禁止只写世界名、地名泛称或“某处”。
-- 这块只给程序读：正文中不得出现 LOCATION、moved、location 等字样，也不得向玩家解释或复述。`;
+- 当前${actor}位置：${currentLoc || '尚未定位'}。禁止只写世界名、地名泛称或“某处”。
+- 这块只给程序读：正文中不得出现 LOCATION、moved、location 等字样，也不得解释或复述；不要输出角色状态、当前情境等模板标签或 JSON 代码块。`;
 }
 
 /* ---------------- NPC 四通道 ---------------- */
@@ -472,7 +470,7 @@ function npcSystemPrompt(s, npc, actionText, peerReactions) {
   const others = scene.length
     ? scene.map(x => `${x.c.name}${x.id === 'player' ? '（玩家角色）' : '（NPC）'}：${clampText([x.c.occupation, x.c.personality, x.c.emotion].filter(Boolean).join('；'), 90)}`).join('\n')
     : '（此场景暂无其他角色）';
-  const recent = (s.messages || []).filter(m => m && m.text && m.role !== 'system' && !['note', 'jump', 'stage', 'stale'].includes(m.kind))
+  const recent = (s.messages || []).filter(m => m && m.text && m.role !== 'system' && !['note', 'jump', 'stage', 'stale', 'autonomous'].includes(m.kind))
     .slice(-4).map(m => clampText(String(m.text).replace(/\s+/g, ' '), 70)).join(' ');
   const query = [actionText, npc.currentGoal, npc.currentLocation, npc.occupation, npc.faction, npc.relationships, recent]
     .filter(Boolean).join(' ').slice(0, 900);
@@ -648,7 +646,8 @@ function autonomousSystemPrompt(s, npc, sceneNPCsList) {
     ? sceneNPCsList.map(x => `${x.name}：${clampText([x.occupation, x.emotion, x.currentGoal].filter(Boolean).join('；'), 80)}`).join('\n')
     : '（无其他角色）';
   const query = [npc.currentGoal, npc.currentLocation, npc.occupation, npc.relationships, recentDialogue(s, 3, npc.currentLocation)].filter(Boolean).join(' ').slice(0, 600);
-  return `你是世界「${s.world.name}」中的 NPC「${npc.name}」。世界时间正在自行流逝，玩家此刻没有行动。请让这个角色按自己的目标与性格自主行动一小段。
+  return {
+    system: `你是世界「${s.world.name}」中的 NPC「${npc.name}」。世界时间正在自行流逝，玩家此刻没有行动。请让这个角色按自己的目标与性格自主行动一小段。
 
 【世界设定】
 ${storyWorldMarkdown(s, { npc, query })}
@@ -680,8 +679,11 @@ ${eventsBlock(s, 6, query)}
 2. 不要替玩家行动，不要与玩家对话（玩家不在场时）。
 3. 行动应服务于你的 currentGoal，但不要每次都有重大进展；日常行为是常态。
 4. 文风与世界一致，不出现游戏术语或元叙事；直接承接当前场景，除进入新场景，不重复交代时间、地点与环境。
+5. 这是后台行动记录，只输出叙事正文与末尾位置块；不要输出角色状态、当前情境、标题、解释或 JSON 代码块。
 
-${locationBlockInstruction(s, npc.currentLocation)}`;
+${locationBlockInstruction(s, npc.currentLocation, '该角色')}`,
+    user: '请让这个角色在后台自主行动一小段，并输出末尾位置块。'
+  };
 }
 
 /* ---------------- 记忆抽取 ---------------- */

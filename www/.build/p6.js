@@ -1469,6 +1469,7 @@ function saveForExport(s) {
   const d = JSON.parse(JSON.stringify({
     instance: s.instance,
     messages: s.messages,
+    autoLog: s.autoLog || [],
     memories: s.memories,
     bookmarks: s.bookmarks,
     events: s.events,
@@ -1510,12 +1511,13 @@ function applySaveToStory(target, save) {
   const d = (save && save.data) || {};
   const tmp = normalizeStory({
     world: target.world, player: target.player, npcs: target.npcs,
-    instance: d.instance, messages: d.messages, memories: d.memories,
+    instance: d.instance, messages: d.messages, autoLog: d.autoLog, memories: d.memories,
     bookmarks: d.bookmarks, events: d.events, evolutions: d.evolutions,
     working: d.working, bg: d.bg, instanceName: save.instance_name
   });
   target.instance = tmp.instance;
   target.messages = tmp.messages;
+  target.autoLog = tmp.autoLog;
   target.memories = tmp.memories;
   target.bookmarks = tmp.bookmarks;
   target.events = tmp.events;
@@ -2938,6 +2940,7 @@ function resetInstance(s) {
       s.seed = makeStorySeed(s.world, s.player, s.npcs, s.memories, s.seed);
       const seed = s.seed;
       s.messages = [];
+      s.autoLog = [];
       s.memories = [];
       s.bookmarks = [];
       s.events = [];

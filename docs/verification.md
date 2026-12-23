@@ -8,7 +8,7 @@
 |---|---|
 | 应用名 | 启源 / Qiyuan |
 | 包名 | `app.qiyuan.rp` |
-| 版本 | 0.1.5（versionCode 9） |
+| 版本 | 0.1.6（versionCode 10） |
 | 开发者 | Qiyuan |
 | 联系邮箱 | robinliu721@qq.com |
 
@@ -25,19 +25,20 @@
 
 | 版本 | SHA-256 |
 |---|---|
+| 0.1.6 | `4223f6febe4e75be4c6c5d12d3facb5d9ba19d82a76b208129f4e839bafb2509` |
 | 0.1.5 | `0e28d14ffbb0999edeff05551ad4f6dd8fdc0edf84ca8eef3efa28ef1f26b51a` |
 
 ## 验证命令
 
 ```bash
 # 查看 APK 签名证书
-apksigner verify --print-certs 启源-0.1.5.apk
+apksigner verify --print-certs 启源-0.1.6.apk
 
 # 核对公钥证书指纹
 openssl x509 -in docs/qiyuan-release-cert.pem -noout -fingerprint -sha256
 
 # 校验 APK
-shasum -a 256 启源-0.1.5.apk
+shasum -a 256 启源-0.1.6.apk
 ```
 
 ## 应用内更新校验

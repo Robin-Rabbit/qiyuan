@@ -1,0 +1,1 @@
+0.1.6: NPC autonomy now runs only in the background, never in the chat timeline and without location/status code blocks; world-level events remain visible in the event log; old saves migrate automatically.

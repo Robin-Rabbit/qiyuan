@@ -81,7 +81,7 @@ const THEMES = {
 /* ============================================================
    一、运行常量 · 世界预设 · 时间引擎 · 数据模型
    ============================================================ */
-const APP_VERSION = '0.1.5';
+const APP_VERSION = '0.1.6';
 const SCHEMA_VERSION = 4;
 const TICK_MS = 30000;          // 现实 30 秒一个时间线 tick
 const AUTONOMY_MIN = 30;        // 每推进 30 世界分钟，尝试一次 NPC 自主行为
@@ -957,12 +957,31 @@ function normalizeStory(raw) {
       event: x, importance: 4, ts: nowTs() - i * 1000
     }));
   }
-  const messages = (Array.isArray(r.messages) ? r.messages.map((m, i) => ({
+  const rawMessages = Array.isArray(r.messages) ? r.messages : [];
+  const messages = rawMessages.filter(m => !(m && m.kind === 'autonomous')).map((m, i) => ({
     id: m.id || uid('m'), role: m.role === 'user' ? 'user' : (m.role === 'npc' ? 'npc' : (m.role === 'system' ? 'system' : 'assistant')),
     text: stripMetaBlocks(String(m.text || '')), ts: m.ts || nowTs() - (r.messages.length - i) * 1000,
     time: m.time || inst.currentTime, kind: m.kind || (m.role === 'user' ? 'action' : 'narrative'),
     speaker: m.speaker || '', roundId: m.roundId || '', pending: false
-  })) : []).filter(m => m.role === 'user' || String(m.text || '').trim());
+  })).filter(m => m.role === 'user' || String(m.text || '').trim());
+  const cleanAuto = m => {
+    if (!m) return null;
+    const rawText = String(m.text || '');
+    const text = typeof sanitizeAutonomousText === 'function' ? sanitizeAutonomousText(rawText) : stripMetaBlocks(rawText);
+    if (!text) return null;
+    const speaker = m.speaker || '';
+    const npc = npcs.find(n => n.name === speaker);
+    return {
+      id: m.id || uid('auto'), npcId: m.npcId || (npc && npc.id) || '', speaker, text,
+      location: m.location || (npc && npc.currentLocation) || '',
+      time: m.time || inst.currentTime, ts: m.ts || nowTs(), roundId: m.roundId || ''
+    };
+  };
+  const autoLog = [];
+  (Array.isArray(r.autoLog) ? r.autoLog : []).forEach(m => { const a = cleanAuto(m); if (a) autoLog.push(a); });
+  // 兼容 0.1.5 及更早存档：自主行为曾写入前台 messages，载入时迁回后台 autoLog，不再进入聊天界面。
+  rawMessages.forEach(m => { if (m && m.kind === 'autonomous') { const a = cleanAuto(m); if (a) autoLog.push(a); } });
+  autoLog.sort((a, b) => (a.ts || 0) - (b.ts || 0));
 
   initCharacterAge(inst, p);
   npcs.forEach(n => initCharacterAge(inst, n));
@@ -973,6 +992,7 @@ function normalizeStory(raw) {
     world, player: p, npcs,
     instance: inst,
     messages,
+    autoLog: autoLog.slice(-20),
     working: { l1: Array.isArray(r.working && r.working.l1) ? r.working.l1.slice(-30) : [] },
     memories,
     bookmarks: Array.isArray(r.bookmarks) ? r.bookmarks.map(b => Object.assign({ id: uid('bm'), charId: 'player', type: 'concept', question: '', answer: '', ts: nowTs() }, b)) : [],
@@ -2199,11 +2219,8 @@ function recentDialogue(s, limit, loc) {
   const msgs = s.messages.filter(m => {
     if (!m || !m.text || !m.text.trim() || m.pending) return false;
     if (m.role === 'system') return false;
-    if (['note', 'jump', 'stage', 'stale'].includes(m.kind)) return false;
-    if (m.kind === 'autonomous') {
-      const n = (s.npcs || []).find(x => x.name === m.speaker);
-      if (n && here && !sameLocation(n.currentLocation, here)) return false;
-    }
+    // 自主行为属于后台日志，不进入前景对话上下文。
+    if (['note', 'jump', 'stage', 'stale', 'autonomous'].includes(m.kind)) return false;
     return true;
   }).slice(-limit);
   if (!msgs.length) return '（暂无）';
@@ -2250,19 +2267,20 @@ function eventsBlock(s, limit, query) {
 function locationSchema(s) {
   return s.world.locationSchema || '域 → 城/镇 → 场所 → 具体位置（必须写完整的四级地理层级）';
 }
-function locationBlockInstruction(s, currentLoc) {
+function locationBlockInstruction(s, currentLoc, who) {
+  const actor = who || '玩家';
   return `【位置块 · 系统元数据】
-正文写完后另起一行，严格输出下面三行，不加注释、不加引号、不用箭头：
+正文写完后另起一行，严格输出下面三行，不用 Markdown 代码块、不加注释、不加引号、不用箭头：
 <<<LOCATION>>>
 moved: true 或 false
 location: 完整地理层级
 <<<END>>>
-- moved 只在玩家本段确实移动到新地点时为 true；没有移动时为 false，location 原样重复当前位置。
-- 玩家谈论 NPC 的去向、回忆、听说、猜测或提问时，moved 必须为 false；不得把玩家提到的地点当成玩家自己的目的地。
+- moved 只在${actor}本段确实移动到新地点时为 true；没有移动时为 false，location 原样重复当前位置。
+- ${actor}谈论他人（NPC 或玩家）的去向、回忆、听说、猜测或提问时，moved 必须为 false；不得把提到的地点当成自己的目的地。
 - location 只写最终所在地，禁止写成“A地点→B地点”。
 - 位置必须符合层级：${locationSchema(s)}
-- 当前玩家位置：${currentLoc || '尚未定位'}。禁止只写世界名、地名泛称或“某处”。
-- 这块只给程序读：正文中不得出现 LOCATION、moved、location 等字样，也不得向玩家解释或复述。`;
+- 当前${actor}位置：${currentLoc || '尚未定位'}。禁止只写世界名、地名泛称或“某处”。
+- 这块只给程序读：正文中不得出现 LOCATION、moved、location 等字样，也不得解释或复述；不要输出角色状态、当前情境等模板标签或 JSON 代码块。`;
 }
 
 /* ---------------- NPC 四通道 ---------------- */
@@ -2271,7 +2289,7 @@ function npcSystemPrompt(s, npc, actionText, peerReactions) {
   const others = scene.length
     ? scene.map(x => `${x.c.name}${x.id === 'player' ? '（玩家角色）' : '（NPC）'}：${clampText([x.c.occupation, x.c.personality, x.c.emotion].filter(Boolean).join('；'), 90)}`).join('\n')
     : '（此场景暂无其他角色）';
-  const recent = (s.messages || []).filter(m => m && m.text && m.role !== 'system' && !['note', 'jump', 'stage', 'stale'].includes(m.kind))
+  const recent = (s.messages || []).filter(m => m && m.text && m.role !== 'system' && !['note', 'jump', 'stage', 'stale', 'autonomous'].includes(m.kind))
     .slice(-4).map(m => clampText(String(m.text).replace(/\s+/g, ' '), 70)).join(' ');
   const query = [actionText, npc.currentGoal, npc.currentLocation, npc.occupation, npc.faction, npc.relationships, recent]
     .filter(Boolean).join(' ').slice(0, 900);
@@ -2447,7 +2465,8 @@ function autonomousSystemPrompt(s, npc, sceneNPCsList) {
     ? sceneNPCsList.map(x => `${x.name}：${clampText([x.occupation, x.emotion, x.currentGoal].filter(Boolean).join('；'), 80)}`).join('\n')
     : '（无其他角色）';
   const query = [npc.currentGoal, npc.currentLocation, npc.occupation, npc.relationships, recentDialogue(s, 3, npc.currentLocation)].filter(Boolean).join(' ').slice(0, 600);
-  return `你是世界「${s.world.name}」中的 NPC「${npc.name}」。世界时间正在自行流逝，玩家此刻没有行动。请让这个角色按自己的目标与性格自主行动一小段。
+  return {
+    system: `你是世界「${s.world.name}」中的 NPC「${npc.name}」。世界时间正在自行流逝，玩家此刻没有行动。请让这个角色按自己的目标与性格自主行动一小段。
 
 【世界设定】
 ${storyWorldMarkdown(s, { npc, query })}
@@ -2479,8 +2498,11 @@ ${eventsBlock(s, 6, query)}
 2. 不要替玩家行动，不要与玩家对话（玩家不在场时）。
 3. 行动应服务于你的 currentGoal，但不要每次都有重大进展；日常行为是常态。
 4. 文风与世界一致，不出现游戏术语或元叙事；直接承接当前场景，除进入新场景，不重复交代时间、地点与环境。
+5. 这是后台行动记录，只输出叙事正文与末尾位置块；不要输出角色状态、当前情境、标题、解释或 JSON 代码块。
 
-${locationBlockInstruction(s, npc.currentLocation)}`;
+${locationBlockInstruction(s, npc.currentLocation, '该角色')}`,
+    user: '请让这个角色在后台自主行动一小段，并输出末尾位置块。'
+  };
 }
 
 /* ---------------- 记忆抽取 ---------------- */
@@ -3545,6 +3567,14 @@ function stripMetaBlocks(text) {
     }
     t = out.join('\n');
   }
+  // Markdown 代码块里的位置 / 状态元数据一并剥离。
+  t = t.replace(/```[a-zA-Z0-9_-]*[ \t]*\r?\n?[\s\S]*?```/g,
+    block => /["']?(?:moved|location|移动|位置)["']?\s*[:：]|角色状态|当前情境|位置块/i.test(block) ? '' : block);
+  // 内联 JSON 元数据（含中文键）。
+  t = t.replace(/\{[^{}]*["']?(?:moved|location|移动|位置)["']?\s*:[^{}]*\}/gi, '');
+  // “位置块：”标签行（兼容加粗、列表、标题等 Markdown 包裹）。
+  t = t.replace(/^[ \t]*(?:[-*•]\s*)?(?:#{1,6}\s*)?(?:\*\*|__)?\s*(?:位置块|位置信息|位置坐标|location\s*block)\s*(?:[:：]\s*)?(?:\*\*|__)?\s*(?:[:：])?.*$/gim, '');
+  t = t.replace(/^[ \t]*["']?(?:moved|location)["']?\s*[:：].*$/gim, '');
   t = t.replace(/[<＜《]{2,4}\s*(?:LOCATION|END)\s*[>＞》]{2,4}/gi, '');
   t = t.replace(/[<＜《]{1,4}\s*(?:L|LO|LOC|LOCA|LOCAT|LOCATI|LOCATIO)\s*[>＞》]{0,4}$/i, '');
   return t.replace(/\n{3,}/g, '\n\n').trim();
@@ -3560,20 +3590,63 @@ function parseLocationBlock(text) {
     const tail = rest.search(/[<＜《]{2,4}\s*END\s*[>＞》]{2,4}/i);
     body = tail >= 0 ? rest.slice(0, tail) : rest.split('\n').slice(0, 8).join('\n');
   } else {
-    const tail = raw.slice(-500);
-    if (/moved\s*[:：]/i.test(tail) && /location\s*[:：]/i.test(tail)) body = tail;
-    else return { text: stripMetaBlocks(raw), moved: false, location: '', found: false };
+    // 模型偶尔不遵守 <<<LOCATION>>>，把位置块写成 Markdown 代码块或 JSON；宽容解析最后一块元数据。
+    const candidates = [];
+    for (const f of raw.matchAll(/```[a-zA-Z0-9_-]*[ \t]*\r?\n?([\s\S]*?)```/g)) candidates.push(f[1]);
+    const tail = raw.slice(-600);
+    if (/["']?(?:moved|location|移动|位置)["']?\s*[:：]/i.test(tail)) candidates.push(tail);
+    const meta = [...candidates].reverse().find(x => /["']?(?:moved|location|移动|位置)["']?\s*[:：]/i.test(x));
+    if (!meta) return { text: stripMetaBlocks(raw), moved: false, location: '', found: false };
+    const start = meta.search(/["']?(?:moved|location|移动|位置)["']?\s*[:：]/i);
+    body = meta.slice(Math.max(0, start - 2));
   }
-  const moved = /"moved"\s*:\s*true/i.test(body) || /moved\s*[:：]\s*["“]?(true|是|1|yes)/i.test(body);
+  const mv = body.match(/["']?(?:moved|移动|是否移动)["']?\s*[:：]\s*["“]?(true|false|是|否|1|0|yes|no)/i);
+  const moved = !!mv && /^(?:true|是|1|yes)$/i.test(mv[1]);
   let loc = '';
-  let m = body.match(/"location"\s*:\s*["“]([^"”\n]*)["”]/i) || body.match(/"location"\s*:\s*([^,}\n]+)/i);
+  let m = body.match(/["']?(?:location|位置|地点)["']?\s*[:：]\s*["“「']([^"”」'\n,]*)["”」']/i);
   if (m) loc = m[1];
-  if (!loc) { m = body.match(/location\s*[:：]\s*["“]([^"”\n]*)["”]/i); if (m) loc = m[1]; }
-  if (!loc) { m = body.match(/location\s*[:：]\s*([^\n；;]+)/i); if (m) loc = m[1]; }
+  if (!loc) { m = body.match(/["']?(?:location|位置|地点)["']?\s*[:：]\s*([^,}\]\n；;]+)/i); if (m) loc = m[1]; }
   loc = String(loc || '').replace(/^[\s"'“”「」]+|[\s"'“”「」]+$/g, '');
   if (/[➡→]|->|=>/.test(loc)) loc = loc.split(/[➡→]|->|=>/).pop();
   loc = normalizeLocation(loc);
   return { text: stripMetaBlocks(raw), moved, location: loc, found: true };
+}
+// 自主行为输出专用清洗：去掉模型偶发输出的角色状态 / 当前情境 / JSON 代码块，只保留叙事正文。
+function sanitizeAutonomousText(text) {
+  let t = String(text == null ? '' : text);
+  if (!t) return '';
+  t = stripMetaBlocks(t);
+  // 自主行为是后台记录：任何代码块都不是叙事，全部剥离。
+  t = t.replace(/```[\s\S]*?```/g, '\n');
+  const cleanLabel = line => String(line || '')
+    .replace(/\*\*|__/g, '')
+    .replace(/^[ \t]*(?:[-*•]\s+)?(?:#{1,6}\s*)?/, '')
+    .trim();
+  const metaRe = /^(?:角色状态|当前状态|状态|当前情境|情境|角色位置|当前位置|位置块|位置信息|位置坐标|location\s*block|moved|location)\s*(?:[:：]\s*.*|[:：])?$/i;
+  const out = [];
+  let skip = false;
+  for (const raw of t.split('\n')) {
+    const trimmed = raw.trim();
+    const label = cleanLabel(raw);
+    if (!trimmed) { skip = false; out.push(''); continue; }
+    const act = label.match(/^(?:角色行动描述|角色行动|行动描述|行动过程)\s*(?:[:：]\s*(.*))?$/);
+    if (act) {
+      skip = false;
+      if (act[1] && act[1].trim()) out.push(act[1].trim());
+      continue;
+    }
+    if (metaRe.test(label)) {
+      // 标签带行内内容时只丢这一行；标签独占一行时，后续内容直到空行都视为该元数据。
+      skip = !/[:：]\s*\S/.test(label);
+      continue;
+    }
+    if (skip) continue;
+    if (/^[\[\]{}]/.test(trimmed) || /^["']?(?:moved|location|移动|位置|角色状态|当前情境)["']?\s*[:：]/i.test(label)) continue;
+    out.push(raw);
+  }
+  t = out.join('\n');
+  t = stripMetaBlocks(t);
+  return t.replace(/\n{3,}/g, '\n\n').trim();
 }
 /* ---------------- 位置校正 / 世界治理 ---------------- */
 const LOC_ANCHORS = /(域|州|府|郡|县|城|镇|村|街|巷|路|山|岭|谷|河|江|湖|海|岛|港|渡|关|寺|观|宫|殿|楼|堂|院|房|屋|店|铺|栈|驿|寨|庄|营|舱|站|区|层|间|门|桥|塔|井|场|馆|室|廊|庭|园|京|都|邑|堡|屯|集|镇)/g;
@@ -3896,6 +3969,7 @@ function resolveMemorySubject(s, rawSubject) {
 async function extractMemories(s, narrative, actionText, participants, roundId, token, opt) {
   const o = opt || {};
   const noPlayer = !!o.noPlayer;
+  const background = !!o.background;
   const participantsForPrompt = noPlayer ? participants.filter(p => p !== 'player') : participants;
   let mems = [];
   let modelOk = false;
@@ -3915,7 +3989,7 @@ async function extractMemories(s, narrative, actionText, participants, roundId, 
           if (!charId) return null;
           if (noPlayer && charId === 'player') return null;
           return {
-            charId, type: 'episodic', time: x.time || s.instance.currentTime, location: x.location || s.player.currentLocation || '',
+            charId, type: 'episodic', time: x.time || s.instance.currentTime, location: x.location || o.location || (noPlayer ? '' : s.player.currentLocation) || '',
             people: Array.isArray(x.people) ? x.people : [], event: String(x.event).slice(0, 220),
             importance: Math.max(1, Math.min(10, parseInt(x.importance, 10) || 5)), roundId,
             stageId: storyModeOn(s) ? s.story.stageId : ''
@@ -3924,7 +3998,8 @@ async function extractMemories(s, narrative, actionText, participants, roundId, 
       }
     } catch (e) { }
   }
-  const alive = () => (!roundId || s.messages.some(m => m.roundId === roundId)) && (!token || s.messages.some(m => m.id === token));
+  // 后台自主行为没有前台消息可锚定；显式 background 跳过消息存在检查，普通轮次仍防止回滚后误写记忆。
+  const alive = () => background || ((!roundId || s.messages.some(m => m.roundId === roundId)) && (!token || s.messages.some(m => m.id === token)));
   if (!alive()) return [];
   if (!modelOk) {
     mems = typeof o.local === 'function'
@@ -4198,7 +4273,7 @@ async function maybeNaturalEvent(s) {
   const mins = s.instance._eventClock || 0;
   if (mins < 360) return;
   s.instance._eventClock = 0;
-  const recent = s.messages.filter(m => m.kind === 'autonomous').slice(-5)
+  const recent = (Array.isArray(s.autoLog) ? s.autoLog : []).slice(-5)
     .map(m => `${m.speaker || 'NPC'}：${String(m.text || '').replace(/\s+/g, ' ').slice(0, 80)}`).join('\n');
   const text = recent || '世界在这段时间里平静地运转，没有玩家行动。';
   const ev = await judgeSignificance(s, text, '自然时间', '');
@@ -4581,12 +4656,14 @@ async function autonomousTick(s) {
   const sceneNPCsList = s.npcs.filter(n => sameLocation(n.currentLocation, loc) && n.id !== npc.id);
   try {
     const p = autonomousSystemPrompt(s, npc, sceneNPCsList);
-    const res = await llmChat([{ role: 'system', content: p.system }, { role: 'user', content: '请让这个角色自主行动一小段，并输出位置块。' }],
+    const res = await llmChat([{ role: 'system', content: p.system }, { role: 'user', content: p.user }],
       { kind: 'character', story: s, maxTokens: 700, temperature: 0.85, stream: false });
     const parsed = parseLocationBlock(res.text || '');
-    if (!parsed.text) return;
-    let text = parsed.text;
+    let text = sanitizeAutonomousText(parsed.text || '');
+    if (!text) return;
     text = governNarrative(s, text);
+    text = sanitizeAutonomousText(text);
+    if (!text) return;
     const wasPlaceholder = isPlaceholderLocation(s, npc.currentLocation);
     if (parsed.location && (parsed.moved || wasPlaceholder)) {
       const newLoc = await resolveLocation(s, parsed.location, text, !!parsed.moved, npc.currentLocation);
@@ -4594,16 +4671,20 @@ async function autonomousTick(s) {
     }
     const roundId = uid('r');
     if (dbgEnabled()) dbgLog({ type: 'auto', storyId: s.id, roundId, npc: npc.name, location: npc.currentLocation || loc, len: text.length, head: dbgRedact(text, 200) });
-    const msg = {
-      id: uid('m'), role: 'npc', kind: 'autonomous', speaker: npc.name,
-      text, ts: nowTs(), time: s.instance.currentTime, roundId
+    const entry = {
+      id: uid('auto'), npcId: npc.id, speaker: npc.name, text,
+      location: npc.currentLocation || loc, time: s.instance.currentTime, ts: nowTs(), roundId
     };
-    s.messages.push(msg);
+    if (!Array.isArray(s.autoLog)) s.autoLog = [];
+    s.autoLog.push(entry);
+    if (s.autoLog.length > 20) s.autoLog = s.autoLog.slice(-20);
     addL1(s, roundId, npc.id, `你${clampText(text, 100)}`);
-    if (sameLocation(npc.currentLocation, playerLoc)) addL1(s, roundId, 'player', `你看见${npc.name}${clampText(text, 80)}`);
-    // 自主行为与玩家互动走同一条记忆 Agent 管线；无可用记忆模型时才用本地兜底。
-    extractMemories(s, text, `${npc.name}在无人推动时自行行动。`, [npc.id], roundId, msg.id, {
+    // 后台自主行为不写入玩家 L1 / 前台 messages，也不触发对话界面渲染；
+    // 若判定为世界级事件，judgeSignificance 会写入事件簿，由玩家在世界事件簿查看。
+    extractMemories(s, text, `${npc.name}在无人推动时自行行动。`, [npc.id], roundId, entry.id, {
       noPlayer: true,
+      background: true,
+      location: npc.currentLocation || loc,
       local: () => [{
         charId: npc.id, type: 'episodic', time: s.instance.currentTime, location: npc.currentLocation || loc,
         people: sceneNPCsList.map(n => n.name), event: clampText(text.replace(/\s+/g, ' '), 200),
@@ -4618,9 +4699,7 @@ async function autonomousTick(s) {
       if (ev) { saveDB(); if (s.id === DB.activeId) renderRight(); }
     }).catch(() => { });
     s.updatedAt = nowTs();
-    trimMessages(s);
     saveDB();
-    if (s.id === DB.activeId) { renderMessages(); renderLeft(); renderHeader(); }
   } catch (e) { }
 }
 async function offlineFill(s) {
@@ -4893,7 +4972,7 @@ function isNearBottom() {
   return el.scrollHeight - el.scrollTop - el.clientHeight < 160;
 }
 function lastAssistantId(s) {
-  for (let i = s.messages.length - 1; i >= 0; i--) if (s.messages[i].role === 'assistant') return s.messages[i].id;
+  for (let i = s.messages.length - 1; i >= 0; i--) if (s.messages[i].role === 'assistant' && s.messages[i].kind !== 'autonomous') return s.messages[i].id;
   return null;
 }
 function renderMessages() {
@@ -4914,10 +4993,12 @@ function renderMessages() {
     list.dataset.story = '';
     return;
   }
+  // 自主行为只在后台运行；即使旧数据混入 autonomous 消息，也绝不渲染到前台聊天。
+  const msgs = s.messages.filter(m => m && m.kind !== 'autonomous');
   const freshStory = list.dataset.story !== s.id;
-  const singleNarrative = s.messages.length === 1 && s.messages[0].role !== 'user';
-  const stick = !singleNarrative && ((freshStory && s.messages.length > 1) || isNearBottom());
-  if (!s.messages.length) {
+  const singleNarrative = msgs.length === 1 && msgs[0].role !== 'user';
+  const stick = !singleNarrative && ((freshStory && msgs.length > 1) || isNearBottom());
+  if (!msgs.length) {
     list.innerHTML = `<div class="empty">
       <div class="empty-mark">${esc(storyInitial(s))}<span>世界</span></div>
       <div class="empty-title">${esc(s.world.name)}</div>
@@ -4928,7 +5009,7 @@ function renderMessages() {
     return;
   }
   const lastA = lastAssistantId(s);
-  const html = s.messages.map(m => {
+  const html = msgs.map(m => {
     if (m.role === 'system') {
       return `<div class="sysnote ${m.kind || ''}">${esc(m.text)}</div>`;
     }
@@ -4948,7 +5029,6 @@ function renderMessages() {
     const name = m.speaker || (isNpc ? 'NPC' : '天道');
     const initial = isNpc ? name[0] : storyInitial(s);
     const npcAv = isNpc ? imgRef((s.npcs.find(n => n.name === name) || {}).avatar || '') : '';
-    const badge = m.kind === 'autonomous' ? '<span class="badge">自主</span>' : '';
     // 天道 / 系统回复的头像使用当前世界封面缩略图；NPC 仍用角色头像或首字。
     const avClass = isNpc ? 'msg-avatar' : 'msg-avatar cover';
     const avStyle = isNpc ? '' : coverStyle(s.world);
@@ -4956,7 +5036,7 @@ function renderMessages() {
     return `<div class="msg assistant ${isNpc ? 'npc' : ''}" data-id="${m.id}">
       <div class="msg-card">
         <div class="${avClass}" style="${avStyle}">${avInner}</div>
-        <div class="msg-name">${esc(name)}${badge}<span class="dot"></span><span class="mtime">${esc(m.time || '')}</span></div>
+        <div class="msg-name">${esc(name)}<span class="dot"></span><span class="mtime">${esc(m.time || '')}</span></div>
         <div class="msg-body" id="body-${m.id}">${m.pending && !m.text ? '<div class="typing"><i></i><i></i><i></i></div>' : paragraphs(maskStream(m.text))}</div>
       </div>
       <div class="actions">
@@ -4968,7 +5048,7 @@ function renderMessages() {
   }).join('');
   list.innerHTML = html;
   list.dataset.story = s.id;
-  if (singleNarrative) scrollToMessageTop(s.messages[0].id);
+  if (singleNarrative) scrollToMessageTop(msgs[0].id);
   else if (stick) scrollToBottom();
 }
 function scrollToBottom() {
@@ -6697,6 +6777,7 @@ function saveForExport(s) {
   const d = JSON.parse(JSON.stringify({
     instance: s.instance,
     messages: s.messages,
+    autoLog: s.autoLog || [],
     memories: s.memories,
     bookmarks: s.bookmarks,
     events: s.events,
@@ -6738,12 +6819,13 @@ function applySaveToStory(target, save) {
   const d = (save && save.data) || {};
   const tmp = normalizeStory({
     world: target.world, player: target.player, npcs: target.npcs,
-    instance: d.instance, messages: d.messages, memories: d.memories,
+    instance: d.instance, messages: d.messages, autoLog: d.autoLog, memories: d.memories,
     bookmarks: d.bookmarks, events: d.events, evolutions: d.evolutions,
     working: d.working, bg: d.bg, instanceName: save.instance_name
   });
   target.instance = tmp.instance;
   target.messages = tmp.messages;
+  target.autoLog = tmp.autoLog;
   target.memories = tmp.memories;
   target.bookmarks = tmp.bookmarks;
   target.events = tmp.events;
@@ -8166,6 +8248,7 @@ function resetInstance(s) {
       s.seed = makeStorySeed(s.world, s.player, s.npcs, s.memories, s.seed);
       const seed = s.seed;
       s.messages = [];
+      s.autoLog = [];
       s.memories = [];
       s.bookmarks = [];
       s.events = [];

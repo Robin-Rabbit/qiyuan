@@ -132,7 +132,7 @@ function isNearBottom() {
   return el.scrollHeight - el.scrollTop - el.clientHeight < 160;
 }
 function lastAssistantId(s) {
-  for (let i = s.messages.length - 1; i >= 0; i--) if (s.messages[i].role === 'assistant') return s.messages[i].id;
+  for (let i = s.messages.length - 1; i >= 0; i--) if (s.messages[i].role === 'assistant' && s.messages[i].kind !== 'autonomous') return s.messages[i].id;
   return null;
 }
 function renderMessages() {
@@ -153,10 +153,12 @@ function renderMessages() {
     list.dataset.story = '';
     return;
   }
+  // 自主行为只在后台运行；即使旧数据混入 autonomous 消息，也绝不渲染到前台聊天。
+  const msgs = s.messages.filter(m => m && m.kind !== 'autonomous');
   const freshStory = list.dataset.story !== s.id;
-  const singleNarrative = s.messages.length === 1 && s.messages[0].role !== 'user';
-  const stick = !singleNarrative && ((freshStory && s.messages.length > 1) || isNearBottom());
-  if (!s.messages.length) {
+  const singleNarrative = msgs.length === 1 && msgs[0].role !== 'user';
+  const stick = !singleNarrative && ((freshStory && msgs.length > 1) || isNearBottom());
+  if (!msgs.length) {
     list.innerHTML = `<div class="empty">
       <div class="empty-mark">${esc(storyInitial(s))}<span>世界</span></div>
       <div class="empty-title">${esc(s.world.name)}</div>
@@ -167,7 +169,7 @@ function renderMessages() {
     return;
   }
   const lastA = lastAssistantId(s);
-  const html = s.messages.map(m => {
+  const html = msgs.map(m => {
     if (m.role === 'system') {
       return `<div class="sysnote ${m.kind || ''}">${esc(m.text)}</div>`;
     }
@@ -187,7 +189,6 @@ function renderMessages() {
     const name = m.speaker || (isNpc ? 'NPC' : '天道');
     const initial = isNpc ? name[0] : storyInitial(s);
     const npcAv = isNpc ? imgRef((s.npcs.find(n => n.name === name) || {}).avatar || '') : '';
-    const badge = m.kind === 'autonomous' ? '<span class="badge">自主</span>' : '';
     // 天道 / 系统回复的头像使用当前世界封面缩略图；NPC 仍用角色头像或首字。
     const avClass = isNpc ? 'msg-avatar' : 'msg-avatar cover';
     const avStyle = isNpc ? '' : coverStyle(s.world);
@@ -195,7 +196,7 @@ function renderMessages() {
     return `<div class="msg assistant ${isNpc ? 'npc' : ''}" data-id="${m.id}">
       <div class="msg-card">
         <div class="${avClass}" style="${avStyle}">${avInner}</div>
-        <div class="msg-name">${esc(name)}${badge}<span class="dot"></span><span class="mtime">${esc(m.time || '')}</span></div>
+        <div class="msg-name">${esc(name)}<span class="dot"></span><span class="mtime">${esc(m.time || '')}</span></div>
         <div class="msg-body" id="body-${m.id}">${m.pending && !m.text ? '<div class="typing"><i></i><i></i><i></i></div>' : paragraphs(maskStream(m.text))}</div>
       </div>
       <div class="actions">
@@ -207,7 +208,7 @@ function renderMessages() {
   }).join('');
   list.innerHTML = html;
   list.dataset.story = s.id;
-  if (singleNarrative) scrollToMessageTop(s.messages[0].id);
+  if (singleNarrative) scrollToMessageTop(msgs[0].id);
   else if (stick) scrollToBottom();
 }
 function scrollToBottom() {
