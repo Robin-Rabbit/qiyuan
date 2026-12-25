@@ -46,8 +46,10 @@ function applyBg() {
   const el = $('#bg'); if (!el) return;
   const bg = storyBg(activeStory());
   const preset = BG_PRESETS.find(p => p.id === bg.preset) || BG_PRESETS[0];
+  const theme = THEMES[DB.config.theme] || THEMES.paper;
   const bgUrl = imgRef(bg.src);
   if (bgUrl) el.style.background = 'url("' + bgUrl + '") center/cover no-repeat';
+  else if (preset.id === 'theme' && theme.bgCss) el.style.background = theme.bgCss;
   else if (preset.css) el.style.background = preset.css;
   else el.style.background = '';
   el.style.opacity = bg.src ? Math.max(.12, bg.opacity + .25) : bg.opacity;
@@ -85,14 +87,19 @@ function applyTheme(id, silent) {
   const t = THEMES[id] || THEMES.paper;
   DB.config.theme = t.id; saveDB();
   const app = $('#app');
+  app.dataset.theme = t.id;
+  app.classList.toggle('light', !!t.light);
   app.dataset.mode = t.displayMode;
   app.dataset.bubble = t.bubbleDisplayType;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta && t.bgColor) meta.setAttribute('content', t.bgColor);
   let dyn = $('#tav-dynamic-style');
   if (!dyn) { dyn = document.createElement('style'); dyn.id = 'tav-dynamic-style'; document.head.appendChild(dyn); }
   dyn.textContent = buildThemeCSS(t);
   let cus = $('#tav-custom-style');
   if (!cus) { cus = document.createElement('style'); cus.id = 'tav-custom-style'; document.head.appendChild(cus); }
   cus.textContent = t.customCss + '\n/* 用户自定义 */\n' + ((DB.config.custom && DB.config.custom.css) || '');
+  if (typeof applyBg === 'function') applyBg();
   const v = $('#vTheme'); if (v) v.textContent = t.name;
   if (!silent) toast('已切换主题：' + t.name);
   renderMessages();

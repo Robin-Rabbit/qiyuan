@@ -879,3 +879,300 @@ select.input{appearance:none;-webkit-appearance:none;background:#1c1c1c}
 .update-actions{display:flex;flex-direction:column;gap:9px;margin:14px 0 6px}
 .update-actions .pbtn{width:calc(100% - 32px);margin:0 auto;justify-content:center;text-align:center}
 .update-actions .pbtn[disabled]{opacity:.5}
+
+/* ============================================================
+   浅色暖色主题：晴窗 / 杏暖 / 茶烟
+   ============================================================ */
+#app[data-theme="sunny"]{
+  --ui-bg:#f5ecdc; --ui-page:#fbf4e6; --ui-panel:#fffaf0; --ui-panel2:#f3e6d1;
+  --ui-input:#fffdf7; --ui-text:#3a2b20; --ui-text2:#5b4635; --ui-muted:#8c7864;
+  --ui-line:rgba(100,70,40,.16); --ui-accent:#b85c2e; --ui-accent-soft:rgba(184,92,46,.12);
+  --ui-on-accent:#fffaf2; --ui-chip:rgba(255,250,240,.82); --ui-shadow:rgba(110,75,40,.16);
+  --ui-run:#2f7a55; --ui-pause:#99661b; --ui-stop:#7c6f61; --ui-linked:#6f52a8;
+}
+#app[data-theme="apricot"]{
+  --ui-bg:#f8e8dc; --ui-page:#fdf1e8; --ui-panel:#fff9f4; --ui-panel2:#f7e1d4;
+  --ui-input:#fffdfa; --ui-text:#3d2822; --ui-text2:#5f4340; --ui-muted:#94736b;
+  --ui-line:rgba(130,70,55,.16); --ui-accent:#c2553a; --ui-accent-soft:rgba(194,85,58,.12);
+  --ui-on-accent:#fffaf5; --ui-chip:rgba(255,246,240,.82); --ui-shadow:rgba(150,80,60,.16);
+  --ui-run:#2f7a55; --ui-pause:#99661b; --ui-stop:#7c6b67; --ui-linked:#7a4d9c;
+}
+#app[data-theme="tea"]{
+  --ui-bg:#efe2ce; --ui-page:#f6ecdb; --ui-panel:#fcf5e8; --ui-panel2:#eddfc8;
+  --ui-input:#fffaef; --ui-text:#34271c; --ui-text2:#584534; --ui-muted:#8b7761;
+  --ui-line:rgba(95,65,35,.17); --ui-accent:#8a5a32; --ui-accent-soft:rgba(138,90,50,.13);
+  --ui-on-accent:#fffaf0; --ui-chip:rgba(252,245,232,.84); --ui-shadow:rgba(100,70,35,.18);
+  --ui-run:#316f52; --ui-pause:#94651f; --ui-stop:#7b6d5e; --ui-linked:#6e558f;
+}
+#app.light{color:var(--ui-text)}
+#app.light .bg::after{opacity:.18}
+#app.light .top-fade{background:linear-gradient(to bottom,var(--ui-page) 0,var(--ui-page) 46%,transparent);opacity:0}
+#app.light .top-fade.on{opacity:1}
+#app.light .topbar .icon-btn{color:var(--ui-text);filter:drop-shadow(0 1px 2px rgba(255,255,255,.55))}
+#app.light .title .t1{color:var(--ui-text);text-shadow:0 1px 0 rgba(255,255,255,.6)}
+#app.light .title .t2{color:var(--ui-muted)}
+
+/* 消息与输入 */
+#app.light .msg-body em{color:var(--ui-accent)}
+#app.light .msg-body .q,#app.light .msg-body .scene{color:var(--ui-accent)}
+#app.light .msg-body .sys{color:var(--ui-muted)}
+#app.light .msg-meta{color:var(--ui-muted)}
+#app.light .msg-name .mtime{color:var(--ui-muted)}
+#app.light .msg.npc .msg-name{color:var(--t-name-color)}
+#app.light .abtn{background:var(--ui-panel);border-color:var(--ui-line);color:var(--ui-text2);box-shadow:0 2px 8px var(--ui-shadow)}
+#app.light .sysnote{background:var(--ui-chip);border-color:var(--ui-line);color:var(--ui-muted)}
+#app.light .sysnote.jump{background:var(--ui-accent-soft);border-color:var(--ui-line);color:var(--ui-accent)}
+#app.light .sysnote.stage{background:var(--ui-accent-soft);border-color:var(--ui-line);color:var(--ui-text2)}
+#app.light .sysnote.stale{background:rgba(180,120,40,.12);border-color:rgba(180,120,40,.3);color:#8a5a1e}
+#app.light .composer{background:linear-gradient(to top,var(--ui-bg) 0,var(--ui-bg) 34%,transparent 100%)}
+#app.light .composer-shell{box-shadow:inset 0 0 0 1px var(--ui-line),0 8px 22px var(--ui-shadow)}
+#app.light .csend .round{color:var(--ui-on-accent);box-shadow:0 3px 10px var(--ui-shadow)}
+#app.light .csend .round.stop{background:var(--ui-panel2);color:var(--ui-text)}
+#app.light .quick-row button{background:var(--ui-chip);border-color:var(--ui-line);color:var(--ui-text2)}
+#app.light .quick-row button.off{color:var(--ui-muted)}
+#app.light .quick-state{color:var(--ui-muted)}
+#app.light .quick-state.running{color:var(--ui-run)}
+#app.light .quick-state.paused{color:var(--ui-pause)}
+#app.light .quick-state.stopped{color:var(--ui-stop)}
+#app.light .quick-state.busy{color:var(--ui-linked)}
+#app.light .scroll-bottom{background:var(--ui-panel);color:var(--ui-text);box-shadow:0 4px 14px var(--ui-shadow)}
+#app.light .scrim{background:rgba(70,45,25,.32)}
+#app.light input[type=range].input::-webkit-slider-runnable-track{
+  background:linear-gradient(to right,var(--t-send) 0,var(--t-send) var(--pct,50%),rgba(100,70,40,.18) var(--pct,50%),rgba(100,70,40,.18) 100%)}
+
+/* 左抽屉 / 世界状态 */
+#app.light .drawer,#app.light .drawer.left,#app.light .drawer.right{background:var(--ui-panel)}
+#app.light .dr-h{color:var(--ui-text)}
+#app.light .mini{background:var(--ui-panel2);color:var(--ui-text2);border:1px solid var(--ui-line)}
+#app.light .live.running{color:var(--ui-run);background:rgba(60,140,95,.12);border-color:rgba(60,140,95,.24)}
+#app.light .live.paused{color:var(--ui-pause);background:rgba(180,130,50,.12);border-color:rgba(180,130,50,.24)}
+#app.light .live.stopped{color:var(--ui-stop);background:rgba(120,110,100,.1);border-color:var(--ui-line)}
+#app.light .status-card{background:linear-gradient(158deg,var(--ui-panel2),var(--ui-panel));border-color:var(--ui-line);box-shadow:0 4px 16px var(--ui-shadow)}
+#app.light .status-card.paused,#app.light .status-card.stopped{background:linear-gradient(158deg,var(--ui-panel2),var(--ui-panel));border-color:var(--ui-line)}
+#app.light .sc-head{color:var(--ui-muted)}
+#app.light .time-dot{background:var(--ui-run)}
+#app.light .sc-time{color:var(--ui-text)}
+#app.light .ctrl-btn{background:var(--ui-panel);border-color:var(--ui-line);color:var(--ui-text2)}
+#app.light .ctrl-btn.on{background:var(--ui-accent-soft);border-color:var(--ui-accent);color:var(--ui-accent)}
+#app.light .jump-input,#app.light .speed-custom{background:var(--ui-input);border-color:var(--ui-line);color:var(--ui-text)}
+#app.light .jump-btn{background:var(--ui-accent-soft);border-color:var(--ui-line);color:var(--ui-accent)}
+#app.light .speed-label,#app.light .loc-label,#app.light .sc-note,#app.light .dr-sub{color:var(--ui-muted)}
+#app.light .speed-chip{background:var(--ui-panel);border-color:var(--ui-line);color:var(--ui-text2)}
+#app.light .speed-chip.on{background:var(--ui-accent-soft);border-color:var(--ui-accent);color:var(--ui-accent)}
+#app.light .loc-row{border-top-color:var(--ui-line)}
+#app.light .loc-text{color:var(--ui-text)}
+#app.light .npc-card{background:var(--ui-panel2);border:1px solid var(--ui-line)}
+#app.light .npc-meta b{color:var(--ui-text)}
+#app.light .npc-meta em,#app.light .npc-emo{color:var(--ui-muted)}
+#app.light .story .s-name{color:var(--ui-text)}
+#app.light .story.active{background:var(--ui-accent-soft)}
+#app.light .story.active .s-name{color:var(--ui-accent)}
+#app.light .story .s-pv,#app.light .story .s-time,#app.light .story .s-more{color:var(--ui-muted)}
+#app.light .dbottom{border-top-color:var(--ui-line)}
+#app.light .dact{color:var(--ui-text2)}
+#app.light .dact .cir{background:var(--ui-panel2);border:1px solid var(--ui-line)}
+#app.light .dact>span:last-child{color:var(--ui-muted)}
+#app.light .dr-brand-meta b{color:var(--ui-text)}
+#app.light .dr-brand-meta em{color:var(--ui-muted)}
+#app.light .dr-logo{background-color:var(--ui-panel2);border-color:var(--ui-line)}
+#app.light .dr-logo.cover{background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px var(--ui-line),0 2px 10px var(--ui-shadow)}
+#app.light .l-empty{color:var(--ui-muted)}
+
+/* 右抽屉：事件簿 / 模型 / 记忆 */
+#app.light .r-name{color:var(--ui-text)}
+#app.light .r-sub{color:var(--ui-muted)}
+#app.light .cfg-tabs{background:var(--ui-panel2)}
+#app.light .cfg-tab{color:var(--ui-muted)}
+#app.light .cfg-tab.on{background:var(--ui-panel);color:var(--ui-text);box-shadow:0 2px 8px var(--ui-shadow)}
+#app.light .rgroup{color:var(--ui-muted);border-top-color:var(--ui-line)}
+#app.light .rowcard{background:var(--ui-panel2);border:1px solid var(--ui-line);box-shadow:0 4px 16px var(--ui-shadow)}
+#app.light .rowcard .rrow+.rrow{border-top-color:var(--ui-line)}
+#app.light .rrow .rt{color:var(--ui-text)}
+#app.light .rrow .rt.danger{color:#b33a2b}
+#app.light .rrow .rv,#app.light .rrow svg{color:var(--ui-muted)}
+#app.light .rrow:active{background:var(--ui-accent-soft)}
+#app.light .empty-mini,#app.light .empty-mini em{color:var(--ui-muted)}
+#app.light .empty-mini span{color:var(--ui-accent);opacity:.5}
+#app.light .empty-mini p{color:var(--ui-text2)}
+#app.light .ev-card{background:var(--ui-panel2);border-color:var(--ui-line)}
+#app.light .ev-cat{background:var(--ui-accent-soft);color:var(--ui-accent)}
+#app.light .ev-title{color:var(--ui-text)}
+#app.light .ev-desc{color:var(--ui-text2)}
+#app.light .ev-time,#app.light .ev-imp,#app.light .ev-meta{color:var(--ui-muted)}
+#app.light .ev-meta>div{color:var(--ui-accent)}
+#app.light .llm-summary>p{color:var(--ui-muted)}
+#app.light .cfg-card{background:var(--ui-panel2);border-color:var(--ui-line)}
+#app.light .cfg-card:active{background:var(--ui-accent-soft)}
+#app.light .cfg-c-main b{color:var(--ui-text)}
+#app.light .cfg-c-main em,#app.light .cfg-c-side i{color:var(--ui-muted)}
+#app.light .cfg-c-side .ok{color:var(--ui-run)}
+#app.light .cfg-c-side .warn{color:var(--ui-pause)}
+#app.light .cfg-c-side .muted{color:var(--ui-muted)}
+#app.light .mem-counts,#app.light .mem-time,#app.light .mem-foot{color:var(--ui-muted)}
+#app.light .chip{background:var(--ui-panel2);color:var(--ui-text2);border-color:var(--ui-line)}
+#app.light .chip.on{background:var(--ui-accent-soft);border-color:var(--ui-accent);color:var(--ui-accent)}
+#app.light .mem-subtabs{border-bottom-color:var(--ui-line)}
+#app.light .mem-subtabs button{color:var(--ui-muted)}
+#app.light .mem-subtabs button.on{color:var(--ui-accent);border-color:var(--ui-accent)}
+#app.light .mem-card{background:var(--ui-panel2);border-color:var(--ui-line)}
+#app.light .mem-card.bm{background:var(--ui-accent-soft);border-color:var(--ui-line)}
+#app.light .mem-ev{color:var(--ui-text2)}
+#app.light .bm-q{color:var(--ui-accent)}
+#app.light .bm-type{background:var(--ui-accent-soft);color:var(--ui-accent)}
+#app.light .evo-card{background:var(--ui-panel2);border:1px solid var(--ui-line)}
+
+/* 全屏页 / 表单 / 弹层 */
+#app.light .page{background:var(--ui-page);color:var(--ui-text)}
+#app.light .phead .back,#app.light .phead .ptitle{color:var(--ui-text)}
+#app.light .phead .pact{color:var(--ui-accent)}
+#app.light .phead .pact.grad{background:linear-gradient(90deg,var(--ui-accent),#cf8b43);-webkit-background-clip:text;background-clip:text;color:transparent}
+#app.light .pbtn{background:linear-gradient(90deg,var(--ui-accent),#cf8b43);color:var(--ui-on-accent)}
+#app.light .pbtn.ghost{background:none;border:1px solid var(--ui-line);color:var(--ui-accent)}
+#app.light .pbtn.danger-outline{background:none;border:1px solid rgba(179,58,43,.45);color:#b33a2b}
+#app.light .hint,#app.light .field label,#app.light .group,#app.light .ssub,#app.light .world-detail{color:var(--ui-muted)}
+#app.light .input{background:var(--ui-input);border-color:var(--ui-line);color:var(--ui-text)}
+#app.light .input:focus{border-color:var(--ui-accent)}
+#app.light select.input{background:var(--ui-input)}
+#app.light .inst-name{background:var(--ui-input);border-color:var(--ui-line)}
+#app.light .inst-name span{color:var(--ui-muted)}
+#app.light .seg{background:var(--ui-panel2)}
+#app.light .seg button{color:var(--ui-muted)}
+#app.light .seg button.on{background:var(--ui-panel);color:var(--ui-text);box-shadow:0 2px 6px var(--ui-shadow)}
+#app.light .card{background:var(--ui-panel2);border:1px solid var(--ui-line)}
+#app.light .card.sel{background:var(--ui-accent-soft);box-shadow:inset 0 0 0 1px var(--ui-accent)}
+#app.light .card .c-sub{color:var(--ui-muted)}
+#app.light .card .c-check{border-color:var(--ui-muted)}
+#app.light .card.sel .c-check{border-color:var(--ui-accent);background:var(--ui-accent);box-shadow:inset 0 0 0 3px var(--ui-panel)}
+#app.light .card .c-av{background:linear-gradient(135deg,#f0c693,#c98d5a);color:#5b331c}
+#app.light .pgsec{background:var(--ui-panel2);border:1px solid var(--ui-line)}
+#app.light .trow+.trow{border-top-color:var(--ui-line)}
+#app.light .trow.on{background:var(--ui-accent-soft)}
+#app.light .ticon{background:var(--ui-panel);color:var(--ui-text2)}
+#app.light .ticon.mono{background:var(--ui-panel);color:var(--ui-text2)}
+#app.light .ticon.world{background:var(--ui-accent-soft);color:var(--ui-accent)}
+.ticon.swatch{font-size:19px;font-weight:700}
+#app.light .tmeta b{color:var(--ui-text)}
+#app.light .tmeta em{color:var(--ui-muted)}
+#app.light .tcheck{border-color:var(--ui-muted)}
+#app.light .trow.on .tcheck{box-shadow:inset 0 0 0 3px var(--ui-panel2)}
+#app.light .frow{background:var(--ui-panel2);border-color:var(--ui-line)}
+#app.light .frow.fixed{background:var(--ui-panel);border-color:var(--ui-line)}
+#app.light .frow .fin-path{color:var(--ui-accent)}
+#app.light .frow .fin-val{color:var(--ui-text)}
+#app.light .ffix{background:var(--ui-panel2);color:var(--ui-muted)}
+#app.light .avatar-pick{background:var(--ui-panel2);border-color:var(--ui-line)}
+#app.light .trait{background:var(--ui-panel2);border-color:var(--ui-line);color:var(--ui-text2)}
+#app.light .trait span{color:var(--ui-accent);background:var(--ui-accent-soft)}
+#app.light .trait i{color:var(--ui-muted)}
+#app.light .pick-card{background:var(--ui-panel2);border-color:var(--ui-line);color:var(--ui-text)}
+#app.light .pick-card.on{border-color:var(--ui-accent);background:var(--ui-accent-soft)}
+#app.light .pick-card em{color:var(--ui-muted)}
+#app.light .pick-card .pk-dot{border-color:var(--ui-muted)}
+#app.light .pick-card.on .pk-dot{border-color:var(--ui-accent);background:var(--ui-accent);box-shadow:inset 0 0 0 3px var(--ui-panel2)}
+#app.light .mini-btn{border-color:var(--ui-line);color:var(--ui-accent)}
+#app.light .model-chip{background:var(--ui-panel);border-color:var(--ui-line);color:var(--ui-text2)}
+#app.light .model-chip.on{border-color:var(--ui-accent);color:var(--ui-accent);background:var(--ui-accent-soft)}
+#app.light .model-empty{color:var(--ui-muted)}
+#app.light .paste-toggle{color:var(--ui-accent)}
+#app.light .cardio{border-top-color:var(--ui-line)}
+#app.light .cardio-t,#app.light .file-note{color:var(--ui-muted)}
+
+/* 剧情阶段 */
+#app.light .stage-card{background:var(--ui-panel2);border-color:var(--ui-line)}
+#app.light .stage-card.cur{border-color:var(--ui-accent);box-shadow:none}
+#app.light .stage-card-h b{color:var(--ui-text)}
+#app.light .stage-card p{color:var(--ui-text2)}
+#app.light .stage-state{color:var(--ui-muted);border-color:var(--ui-line)}
+#app.light .stage-cog{color:var(--ui-muted);border-top-color:var(--ui-line)}
+#app.light .stage-terms{color:var(--ui-accent)}
+#app.light .stage-tools .mini{border-color:var(--ui-line);color:var(--ui-accent);background:var(--ui-panel)}
+#app.light .stage-tools .mini.danger{color:#b33a2b;border-color:rgba(179,58,43,.35);background:rgba(179,58,43,.06)}
+#app.light .stage-plan-msg{color:var(--ui-text2);background:var(--ui-accent-soft);border-color:var(--ui-line)}
+#app.light .stage-current{background:var(--ui-accent-soft);border-color:var(--ui-line)}
+#app.light .stage-current p{color:var(--ui-text2)}
+#app.light .stage-issue{background:rgba(179,58,43,.07);border-color:rgba(179,58,43,.25);color:var(--ui-text2)}
+#app.light .stage-issue b{color:#b33a2b}
+#app.light .stage-issue em{color:var(--ui-muted)}
+#app.light .fact-row{background:var(--ui-panel2);border-color:var(--ui-line)}
+#app.light .fact-row b{color:var(--ui-text)}
+#app.light .fact-row em{color:var(--ui-muted)}
+#app.light .stage-note{background:var(--ui-panel2);border-color:var(--ui-line);color:var(--ui-text2)}
+#app.light .vis-row{border-bottom-color:var(--ui-line)}
+#app.light .vis-head b{color:var(--ui-text)}
+#app.light .vis-head em{color:var(--ui-muted)}
+#app.light .stage-stale{color:#8a5a1e;background:rgba(180,120,40,.12);border-color:rgba(180,120,40,.3)}
+#app.light .stage-auto{color:var(--ui-muted)}
+#app.light .ok-text{color:var(--ui-run)!important}
+#app.light .warn-text{color:#a35a16!important}
+#app.light .backup-tip{color:#8a5a1e;background:rgba(180,120,40,.1);border-color:rgba(180,120,40,.25)}
+#app.light .jump-preview{color:var(--ui-muted)}
+#app.light .jump-preview b{color:var(--ui-accent)}
+
+/* 关于 / 更新 / 向导 / 空态 */
+#app.light .about h2{color:var(--ui-text)}
+#app.light .about p{color:var(--ui-muted)}
+#app.light .about-lead{color:var(--ui-text2)}
+#app.light .feat{background:var(--ui-panel2);border-color:var(--ui-line)}
+#app.light .feat b{color:var(--ui-text)}
+#app.light .feat span{color:var(--ui-muted)}
+#app.light .about-slogan{color:var(--ui-accent)}
+#app.light .about-ver{color:var(--ui-muted)}
+#app.light .update-hero{background:var(--ui-panel2);border-color:var(--ui-line)}
+#app.light .update-hero b{color:var(--ui-text)}
+#app.light .update-hero span{color:var(--ui-muted)}
+#app.light .update-card{background:var(--ui-panel2);border-color:var(--ui-line)}
+#app.light .update-ver{color:var(--ui-muted)}
+#app.light .update-ver b{color:var(--ui-text)}
+#app.light .update-notes{background:var(--ui-panel2);border-color:var(--ui-line);color:var(--ui-text2)}
+#app.light .update-bar{background:var(--ui-panel2)}
+#app.light .empty-title{color:var(--ui-text)}
+#app.light .empty-sub{color:var(--ui-muted)}
+#app.light .empty-mark span{-webkit-text-fill-color:var(--ui-muted);color:var(--ui-muted)}
+#app.light .wizard-hero h2{color:var(--ui-text)}
+#app.light .wizard-hero p{color:var(--ui-muted)}
+#app.light .steps i{background:var(--ui-panel2)}
+#app.light .steps i.on{background:var(--ui-accent)}
+#app.light .wizhead{background:linear-gradient(to bottom,var(--ui-page) 72%,transparent)}
+#app.light .wiz-brand{color:var(--ui-accent);background:var(--ui-accent-soft);border-color:var(--ui-line)}
+#app.light .preset-card{background:var(--ui-panel2);border-color:var(--ui-line)}
+#app.light .preset-card.sel{border-color:var(--ui-accent);background:var(--ui-accent-soft);box-shadow:none}
+#app.light .p-meta b{color:var(--ui-text)}
+#app.light .p-meta em,#app.light .p-meta i{color:var(--ui-muted)}
+#app.light .card-desc{color:var(--ui-muted)}
+#app.light .card-stats>span{background:var(--ui-panel2);border-color:var(--ui-line)}
+#app.light .card-stats b{color:var(--ui-accent)}
+#app.light .card-stats em{color:var(--ui-muted)}
+#app.light .card-empty{color:var(--ui-muted)}
+#app.light .card-ref{background:var(--ui-panel2);border-color:var(--ui-line)}
+#app.light .card-ref-meta b{color:var(--ui-text)}
+#app.light .card-ref-meta em,#app.light .card-mode-note{color:var(--ui-muted)}
+#app.light .cover-preview{border-color:var(--ui-line);box-shadow:0 12px 32px var(--ui-shadow)}
+#app.light .cover-tile{border-color:var(--ui-line)}
+#app.light .cover-tile.up{background:var(--ui-panel2);color:var(--ui-muted)}
+#app.light .bgcell{box-shadow:inset 0 0 0 1px var(--ui-line)}
+#app.light .bgcell.on .bgsw{box-shadow:inset 0 0 0 2px var(--ui-accent)}
+#app.light .bgcell.on .bgn{color:#fff4e2}
+
+/* 底部弹层 / 对话框 / 提示 */
+#app.light .sheet{background:var(--ui-panel);box-shadow:0 -10px 36px var(--ui-shadow)}
+#app.light .handle{background:var(--ui-muted);opacity:.45}
+#app.light .sitem{color:var(--ui-text);border-top-color:var(--ui-line)}
+#app.light .sitem.danger{color:#b33a2b}
+#app.light .dialog{background:var(--ui-panel);border:1px solid var(--ui-line);box-shadow:0 18px 48px rgba(70,45,25,.25)}
+#app.light .dialog .dtitle{color:var(--ui-text)}
+#app.light .dialog .cancel{background:var(--ui-panel2);color:var(--ui-text)}
+#app.light .dialog .ok{background:var(--ui-accent);color:var(--ui-on-accent)}
+#app.light .dialog .ok.danger{background:#b33a2b;color:#fff}
+#app.light .toast{background:var(--ui-panel);border-color:var(--ui-line);color:var(--ui-text);box-shadow:0 6px 20px var(--ui-shadow)}
+#app.light .toast svg{color:var(--ui-run)}
+#app.light .msg-name .badge{background:var(--ui-accent-soft);color:var(--ui-accent)}
+#app.light .trow .chev{color:var(--ui-muted)}
+#app.light .wiz-ref .wiz-ref-x{color:var(--ui-accent)}
+#app.light .frow .fdel{color:#b33a2b}
+#app.light .jump-preview.bad{color:#b33a2b}
+#app.light .rrow .rsub{color:var(--ui-muted)}
+#app.light .sitem.sep{color:var(--ui-muted)}
+#app.light .stage-meta{color:var(--ui-muted)}
+#app.light .trow.on .tcheck{box-shadow:inset 0 0 0 3px var(--ui-panel2)}
+#app.light .trow.on{background:var(--ui-accent-soft)}
+#app.light .tcheck{border-color:var(--ui-muted)}

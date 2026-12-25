@@ -615,7 +615,8 @@ function normalizeConfig(raw) {
     memory: valid(assign.memory) || 'tiandao'
   };
   for (const p of pools) p.members = p.members.filter(id => ids.has(id));
-  return { theme: c.theme || 'paper', custom: c.custom || {}, llmApis: apis, llmPools: pools, llmAssign: assign };
+  const themeId = (c.theme && typeof THEMES !== 'undefined' && THEMES[c.theme]) ? c.theme : 'paper';
+  return { theme: themeId, custom: c.custom || {}, llmApis: apis, llmPools: pools, llmAssign: assign };
 }
 function normalizeWorld(raw) {
   const w = raw || {};
