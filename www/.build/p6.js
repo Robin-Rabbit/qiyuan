@@ -1810,6 +1810,8 @@ function pageCardCreate(id, mode) {
     story.instance.timeStatus = 'running';
     story.instance.lastTick = nowTs();
     story.instance.lastActiveTime = story.instance.currentTime;
+    story.instance._autoNextAt = nowTs() + AUTONOMY_REAL_MS;
+    story.instance._autoCursor = 0;
     // 剧情阶段不属于世界卡：新实例从空白规划开始，创建后再生成。
     story.story.enabled = false;
     DB.stories.unshift(story);
@@ -2462,14 +2464,26 @@ function pageStoryPlan(s, opt) {
     }
     if (e.target.closest('#planConfirm')) {
       if (!storyArcOf(s) || !s.world.storyArc.stages.length) return;
-      s.world.storyArc.enabled = true;
-      s.story = normalizeStoryState(Object.assign({}, s.story, {
-        enabled: true, arcVersion: s.world.storyArc.version,
-        stageId: s.world.storyArc.stages[0].id,
-        stageEnteredAt: s.instance.currentTime,
-        stageHistory: [{ stageId: s.world.storyArc.stages[0].id, from: s.instance.currentTime, to: '' }]
-      }), s.world);
-      saveDB();
+      if (STORY_PLAN_STATE.busy) return;
+      STORY_PLAN_STATE.busy = true; draw();
+      try {
+        const firstStage = s.world.storyArc.stages[0];
+        if (hasLLM('tiandao', s)) {
+          STORY_PLAN_STATE.msg = '正在初始化第 1 阶段的角色位置…'; draw();
+          await ensureStageNpcLocations(s, firstStage, { apply: false });
+        }
+        s.world.storyArc.enabled = true;
+        s.story = normalizeStoryState(Object.assign({}, s.story, {
+          enabled: true, arcVersion: s.world.storyArc.version,
+          stageId: firstStage.id,
+          stageEnteredAt: s.instance.currentTime,
+          stageHistory: [{ stageId: firstStage.id, from: s.instance.currentTime, to: '' }]
+        }), s.world);
+        applyStageNpcLocations(s, firstStage, { updateSeed: true });
+        saveDB();
+      } finally {
+        STORY_PLAN_STATE.busy = false;
+      }
       overlayStack = overlayStack.filter(o => o.page !== page); page.remove();
       renderAll();
       if (!s.messages.length) {
@@ -2734,6 +2748,7 @@ function pageStory(s) {
           if (nx.detailStatus !== 'detailed' && hasLLM('tiandao', s)) {
             try { toast('正在细化下一阶段…'); await detailStage(s, nx.id); } catch (err) { }
           }
+          try { await ensureStageNpcLocations(s, nx, { apply: false }); } catch (err) { }
           advanceStage(s, { to: nx.id, force: true });
           draw(); renderAll();
         }
@@ -2841,6 +2856,9 @@ function pageStageEdit(s, stageId, onDone) {
     <div class="field"><label>玩家节点 · 每行：时间 | 变化</label><textarea class="input" id="stGrowthPlayer" rows="3">${esc(stagePlayerMilestonesText(st))}</textarea></div>
     <div class="field"><label>NPC 节点 · 每行：姓名 | 身份 | 时间 | 变化</label><textarea class="input" id="stGrowthNpc" rows="4">${esc(stageNpcGrowthText(st))}</textarea></div>
 
+    <div class="group">NPC 本阶段起始位置</div>
+    <div class="field"><label>每行：姓名 | 完整地理位置（进入本阶段时写入实例；不写则按阶段自动生成）</label><textarea class="input" id="stNpcLocs" rows="3" placeholder="沈砚 | 临江镇·临江客栈·前堂">${esc(stageLocationsText(st))}</textarea></div>
+
     <div class="group">认知边界</div>
     <div class="two">
       <div class="field"><label>境界 / 能力上限</label><input class="input" id="stRealm" value="${esc(st.cognition.realm)}"></div>
@@ -2914,6 +2932,7 @@ function pageStageEdit(s, stageId, onDone) {
         scope: (c[3] || 'player').split(/[\/、,，]/).map(x => x.trim()).filter(Boolean),
         confidence: ['fact', 'rumor', 'false'].includes(c[4]) ? c[4] : 'fact'
       }));
+      st.npcLocations = normalizeStageNpcLocations(parsePipeLines(val('#stNpcLocs')).map(c => ({ name: c[0], location: c[1] })));
       st.cast = {
         allowedTiers: val('#stTiers').split(/[，,、]/).map(x => x.trim()).filter(Boolean),
         forbidden: val('#stCastForbid').split(/[，,、]/).map(x => x.trim()).filter(Boolean),
@@ -2963,8 +2982,11 @@ function resetInstance(s) {
       s.instance._pendingAuto = 0;
       s.instance._eventClock = 0;
       s.instance._timeCarry = 0;
+      s.instance._autoNextAt = nowTs() + AUTONOMY_REAL_MS;
+      s.instance._autoCursor = 0;
       delete s.instance._filling;
       delete s.instance._timeWarned;
+      delete s.instance._autoBusy;
       const restoreChar = (c, loc, key) => {
         if (!c) return;
         if (loc) c.currentLocation = loc;
@@ -2977,14 +2999,18 @@ function resetInstance(s) {
       s.npcs.forEach(n => restoreChar(n, (seed.npcLocations || {})[n.id], n.id));
       // 剧情模式：回到第一阶段，清空披露账本；阶段规划与世界设定保留。
       if (s.world && s.world.storyArc && s.world.storyArc.stages.length) {
+        const firstStage = s.world.storyArc.stages[0];
         s.story = normalizeStoryState({
           enabled: storyModeOn(s),
           arcVersion: s.world.storyArc.version,
-          stageId: s.world.storyArc.stages[0].id,
+          stageId: firstStage.id,
           stageEnteredAt: start,
-          stageHistory: [{ stageId: s.world.storyArc.stages[0].id, from: start, to: '' }],
+          stageHistory: [{ stageId: firstStage.id, from: start, to: '' }],
           disclosure: { facts: [] }
         }, s.world);
+        if (Array.isArray(firstStage.npcLocations) && firstStage.npcLocations.length) {
+          applyStageNpcLocations(s, firstStage, { updateSeed: true });
+        }
       }
       s.updatedAt = nowTs();
       saveDB(); renderAll(); closeDrawer('left');
@@ -3002,7 +3028,9 @@ function instanceMenu(id) {
       {
         label: s.instance.timeStatus === 'running' ? '暂停时间线' : '启动时间线', onClick: () => {
           s.instance.timeStatus = s.instance.timeStatus === 'running' ? 'paused' : 'running';
-          s.instance.lastTick = nowTs(); saveDB(); closeTop(); renderAll(); toast(s.instance.timeStatus === 'running' ? '时间线已启动' : '时间线已暂停');
+          s.instance.lastTick = nowTs();
+          if (s.instance.timeStatus === 'running') s.instance._autoNextAt = nowTs() + AUTONOMY_REAL_MS;
+          saveDB(); closeTop(); renderAll(); toast(s.instance.timeStatus === 'running' ? '时间线已启动' : '时间线已暂停');
         }
       },
       { label: '导出世界卡', onClick: () => { closeTop(); DB.activeId = id; saveDB(); renderAll(); pageExportCard(s); } },
@@ -3281,7 +3309,7 @@ function handleAct(act, el) {
   if (act === 'regen') { refreshLast(); return true; }
   if (act === 'del') { deleteFrom(el.dataset.id); return true; }
   if (act === 'tl:reset') { resetInstance(s); return true; }
-  if (act === 'tl:start') { s.instance.timeStatus = 'running'; s.instance.lastTick = nowTs(); saveDB(); renderAll(); toast('时间线已启动'); return true; }
+  if (act === 'tl:start') { s.instance.timeStatus = 'running'; s.instance.lastTick = nowTs(); s.instance._autoNextAt = nowTs() + AUTONOMY_REAL_MS; saveDB(); renderAll(); toast('时间线已启动'); return true; }
   if (act === 'tl:pause') { s.instance.timeStatus = 'paused'; saveDB(); renderAll(); toast('时间线已暂停'); return true; }
   if (act === 'tl:stop') {
     openDialog({

@@ -4,7 +4,8 @@
 const APP_VERSION = '0.1.6';
 const SCHEMA_VERSION = 4;
 const TICK_MS = 30000;          // 现实 30 秒一个时间线 tick
-const AUTONOMY_MIN = 30;        // 每推进 30 世界分钟，尝试一次 NPC 自主行为
+const AUTONOMY_MIN = 30;        // 兼容旧存档：直接调用自主行为时的世界分钟门槛
+const AUTONOMY_REAL_MS = 60000; // 玩家不在场时，NPC 每现实 1 分钟自主行动一次
 const OFFLINE_DAY_MIN = 1440;   // 超过 1 世界天无操作 → 记忆空洞填补
 const MAX_MESSAGES = 500;
 const STORAGE_KEY = 'qiyuan_rp_v3';
@@ -678,6 +679,36 @@ function hasCognition(c) {
   return !!(c.realm || c.social || (c.geography && c.geography.length)
     || (c.knownFactions && c.knownFactions.length) || (c.forbidden && c.forbidden.length));
 }
+function normalizeStageNpcLocations(raw) {
+  const out = [];
+  const seen = new Set();
+  const cleanLoc = v => {
+    let x = String(v == null ? '' : v).trim();
+    if (typeof normalizeLocation === 'function') x = normalizeLocation(x);
+    else x = x.replace(/[➡→]|->|=>/g, '/').replace(/\s+/g, ' ').replace(/^[\s，。；;：:\-\/]+|[\s，。；;：:\-\/]+$/g, '').slice(0, 80);
+    return x;
+  };
+  const add = (name, location) => {
+    const n = String(name == null ? '' : name).trim();
+    const loc = cleanLoc(location);
+    if (!n || !loc || seen.has(n)) return;
+    seen.add(n);
+    out.push({ name: n, location: loc });
+  };
+  if (Array.isArray(raw)) {
+    raw.forEach(x => {
+      if (typeof x === 'string') {
+        const c = x.split(/\s*[|｜]\s*/);
+        if (c.length >= 2) add(c[0], c.slice(1).join(' '));
+      } else if (x && typeof x === 'object') {
+        add(x.name || x.npc || x.character || x['姓名'] || x['角色'] || x['NPC'], x.location || x.place || x.position || x['位置'] || x['地点'] || x['所在位置']);
+      }
+    });
+  } else if (raw && typeof raw === 'object') {
+    Object.keys(raw).forEach(k => add(k, raw[k]));
+  }
+  return out.slice(0, 24);
+}
 function normalizeStoryStage(raw, i) {
   const st = raw || {};
   const deltaRaw = st.settingDelta || st.setting_delta || st.delta || st['阶段设定增量'];
@@ -686,6 +717,7 @@ function normalizeStoryStage(raw, i) {
   const cog = st.cognition || st.cognitive || st.boundary || st['认知边界'] || {};
   const cast = st.cast || st.cast_tiers || st['出场层级'] || {};
   const revealsRaw = st.reveals || st.reveal || st['可揭示事实'] || [];
+  const npcLocsRaw = st.npcLocations || st.npc_locations || st.characterLocations || st.character_locations || st.npcPositions || st['角色位置'] || st['NPC位置'] || st['npc起始位置'] || [];
   const delta = Array.isArray(deltaRaw) ? deltaRaw : [];
   const events = Array.isArray(eventsRaw) ? eventsRaw : [];
   const reveals = Array.isArray(revealsRaw) ? revealsRaw : [];
@@ -734,6 +766,7 @@ function normalizeStoryStage(raw, i) {
       scope: Array.isArray(r.scope) && r.scope.length ? r.scope.map(String) : ['player'],
       confidence: ['fact', 'rumor', 'false'].includes(r.confidence) ? r.confidence : 'fact'
     })),
+    npcLocations: normalizeStageNpcLocations(npcLocsRaw),
     forbiddenTerms: Array.isArray(st.forbiddenTerms || st.forbidden_terms || st['禁忌词']) ? (st.forbiddenTerms || st.forbidden_terms || st['禁忌词']).map(String) : [],
     detailStatus: st.detailStatus === 'detailed' ? 'detailed' : 'skeleton'
   };
@@ -857,6 +890,7 @@ function normalizeStory(raw) {
   const startTime = world.startTime || '第一日 清晨';
   const inst = Object.assign({ timeStatus: 'running', timeSpeed: 1, currentTime: startTime, startTime, lastActiveTime: startTime, lastTick: nowTs(), _pendingAuto: 0 }, r.instance || {});
   inst.timeSpeed = Number(inst.timeSpeed) || 1;
+  if (!Number(inst._autoNextAt)) inst._autoNextAt = nowTs() + AUTONOMY_REAL_MS;
   // 只有「时辰 / 仅日期」这类低粒度历法才需要进位余量；
   // 分钟级历法（含旧版本时间冻结时攒下的余量）一律清零，避免升级后一次性跳掉一大段时间。
   {

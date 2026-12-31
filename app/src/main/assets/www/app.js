@@ -176,7 +176,8 @@ linear-gradient(180deg, #f7ecd9 0%, #ecdbc2 58%, #e4d0b3 100%)`,
 const APP_VERSION = '0.1.6';
 const SCHEMA_VERSION = 4;
 const TICK_MS = 30000;          // 现实 30 秒一个时间线 tick
-const AUTONOMY_MIN = 30;        // 每推进 30 世界分钟，尝试一次 NPC 自主行为
+const AUTONOMY_MIN = 30;        // 兼容旧存档：直接调用自主行为时的世界分钟门槛
+const AUTONOMY_REAL_MS = 60000; // 玩家不在场时，NPC 每现实 1 分钟自主行动一次
 const OFFLINE_DAY_MIN = 1440;   // 超过 1 世界天无操作 → 记忆空洞填补
 const MAX_MESSAGES = 500;
 const STORAGE_KEY = 'qiyuan_rp_v3';
@@ -850,6 +851,36 @@ function hasCognition(c) {
   return !!(c.realm || c.social || (c.geography && c.geography.length)
     || (c.knownFactions && c.knownFactions.length) || (c.forbidden && c.forbidden.length));
 }
+function normalizeStageNpcLocations(raw) {
+  const out = [];
+  const seen = new Set();
+  const cleanLoc = v => {
+    let x = String(v == null ? '' : v).trim();
+    if (typeof normalizeLocation === 'function') x = normalizeLocation(x);
+    else x = x.replace(/[➡→]|->|=>/g, '/').replace(/\s+/g, ' ').replace(/^[\s，。；;：:\-\/]+|[\s，。；;：:\-\/]+$/g, '').slice(0, 80);
+    return x;
+  };
+  const add = (name, location) => {
+    const n = String(name == null ? '' : name).trim();
+    const loc = cleanLoc(location);
+    if (!n || !loc || seen.has(n)) return;
+    seen.add(n);
+    out.push({ name: n, location: loc });
+  };
+  if (Array.isArray(raw)) {
+    raw.forEach(x => {
+      if (typeof x === 'string') {
+        const c = x.split(/\s*[|｜]\s*/);
+        if (c.length >= 2) add(c[0], c.slice(1).join(' '));
+      } else if (x && typeof x === 'object') {
+        add(x.name || x.npc || x.character || x['姓名'] || x['角色'] || x['NPC'], x.location || x.place || x.position || x['位置'] || x['地点'] || x['所在位置']);
+      }
+    });
+  } else if (raw && typeof raw === 'object') {
+    Object.keys(raw).forEach(k => add(k, raw[k]));
+  }
+  return out.slice(0, 24);
+}
 function normalizeStoryStage(raw, i) {
   const st = raw || {};
   const deltaRaw = st.settingDelta || st.setting_delta || st.delta || st['阶段设定增量'];
@@ -858,6 +889,7 @@ function normalizeStoryStage(raw, i) {
   const cog = st.cognition || st.cognitive || st.boundary || st['认知边界'] || {};
   const cast = st.cast || st.cast_tiers || st['出场层级'] || {};
   const revealsRaw = st.reveals || st.reveal || st['可揭示事实'] || [];
+  const npcLocsRaw = st.npcLocations || st.npc_locations || st.characterLocations || st.character_locations || st.npcPositions || st['角色位置'] || st['NPC位置'] || st['npc起始位置'] || [];
   const delta = Array.isArray(deltaRaw) ? deltaRaw : [];
   const events = Array.isArray(eventsRaw) ? eventsRaw : [];
   const reveals = Array.isArray(revealsRaw) ? revealsRaw : [];
@@ -906,6 +938,7 @@ function normalizeStoryStage(raw, i) {
       scope: Array.isArray(r.scope) && r.scope.length ? r.scope.map(String) : ['player'],
       confidence: ['fact', 'rumor', 'false'].includes(r.confidence) ? r.confidence : 'fact'
     })),
+    npcLocations: normalizeStageNpcLocations(npcLocsRaw),
     forbiddenTerms: Array.isArray(st.forbiddenTerms || st.forbidden_terms || st['禁忌词']) ? (st.forbiddenTerms || st.forbidden_terms || st['禁忌词']).map(String) : [],
     detailStatus: st.detailStatus === 'detailed' ? 'detailed' : 'skeleton'
   };
@@ -1029,6 +1062,7 @@ function normalizeStory(raw) {
   const startTime = world.startTime || '第一日 清晨';
   const inst = Object.assign({ timeStatus: 'running', timeSpeed: 1, currentTime: startTime, startTime, lastActiveTime: startTime, lastTick: nowTs(), _pendingAuto: 0 }, r.instance || {});
   inst.timeSpeed = Number(inst.timeSpeed) || 1;
+  if (!Number(inst._autoNextAt)) inst._autoNextAt = nowTs() + AUTONOMY_REAL_MS;
   // 只有「时辰 / 仅日期」这类低粒度历法才需要进位余量；
   // 分钟级历法（含旧版本时间冻结时攒下的余量）一律清零，避免升级后一次性跳掉一大段时间。
   {
@@ -2283,7 +2317,61 @@ function npcLocationRoster(s) {
   });
   return rows.length ? rows.join('\n') : '（暂无已建档 NPC）';
 }
-/** 玩家本回合点名的角色 → 实际位置；用于纠正玩家记错的去向。 */
+/** 找出玩家本回合对角色位置 / 是否在场做出的、与实际状态冲突的断言。
+    例：实际在场的 NPC 被玩家说成“不在家”，或实际不在场的 NPC 被说成“就在这里”。 */
+function locationClaimConflicts(s, text) {
+  const t = String(text || '');
+  if (!t) return [];
+  const here = s.player.currentLocation || '';
+  const awayRe = /(不在家|没在家|不在屋里|不在房中|不在房里|不在客栈|不在店|不在院|不在这里|不在此处|不在场|不在|没在|人不在|出去了|出去|外出|出门了|离开了|走了|还没回来|没回来|没有回来|跑了|去了(?!哪)|回了老家)/;
+  const emptyRe = /(空无一人|空荡荡|不见人影|不见一个人|没有半个人影|只有你(?:一)?人|只剩你(?:一)?人|屋里没人|家中无人|一个人也没有)/;
+  const presentRe = /(在家|在屋里|在房中|在房里|在客栈|在店里|在这里|就在(?:这儿|这里|家中|屋里)|正待(?:在|着)|待在)/;
+  const selfSubjectRe = /^\s*(?:我|你|咱们|我们|你们)/;
+  const pronounRe = /(?:^|[，,\s])(?:他|她|它|对方|那人|这人|此人)(?!们)/;
+  const npcs = (s.npcs || []).filter(n => n && n.name && !n.auto && n.currentLocation && !isPlaceholderLocation(s, n.currentLocation));
+  if (!npcs.length) return [];
+  const sentences = t.split(/[。！？!?；;\n]+/).filter(x => x.trim());
+  const records = [];
+  let lastNamed = '';
+  for (const sentence of sentences) {
+    for (const raw of sentence.split(/[，,]/)) {
+      const c = raw.trim();
+      if (!c) continue;
+      const named = npcs.filter(n => c.includes(n.name));
+      const rec = { c, direct: named.map(n => n.id), pronounOwner: '' };
+      if (named.length) lastNamed = named[named.length - 1].id;
+      else if (!selfSubjectRe.test(c) && pronounRe.test(c) && lastNamed) rec.pronounOwner = lastNamed;
+      records.push(rec);
+    }
+  }
+  const out = [];
+  const seen = new Set();
+  for (const n of npcs) {
+    if (seen.has(n.id)) continue;
+    const present = sameLocation(n.currentLocation, here);
+    let active = false, claimAway = false, claimPresent = false;
+    for (const rec of records) {
+      const hasDirect = rec.direct.includes(n.id);
+      if (hasDirect) active = true;
+      else if (rec.direct.length) active = false;
+      else if (selfSubjectRe.test(rec.c)) active = false;
+      if (rec.pronounOwner && rec.pronounOwner !== n.id) active = false;
+      const target = hasDirect || active || rec.pronounOwner === n.id;
+      if (!target) continue;
+      if (awayRe.test(rec.c) || emptyRe.test(rec.c)) claimAway = true;
+      else if (presentRe.test(rec.c)) claimPresent = true;
+    }
+    if (claimAway && present) {
+      seen.add(n.id);
+      out.push({ id: n.id, name: n.name, actual: n.currentLocation, present: true, claim: '不在场或已离开' });
+    } else if (claimPresent && !claimAway && !present) {
+      seen.add(n.id);
+      out.push({ id: n.id, name: n.name, actual: n.currentLocation, present: false, claim: '当前在场' });
+    }
+  }
+  return out;
+}
+/** 玩家本回合点名的角色 → 实际位置；用于纠正玩家记错的去向或“不在家”等错误陈述。 */
 function mentionedNPCFacts(s, text) {
   const t = String(text || '');
   const here = s.player.currentLocation || '';
@@ -2291,13 +2379,25 @@ function mentionedNPCFacts(s, text) {
     const known = n.currentLocation && !isPlaceholderLocation(s, n.currentLocation);
     const loc = known ? n.currentLocation : '未知';
     const present = known && sameLocation(n.currentLocation, here);
-    return `- ${n.name}：实际位于「${loc}」，${present ? '当前在场' : '当前不在场'}${present ? '' : '；不得让他/她出现在当前场景或隔空回应'}。`;
+    return `- ${n.name}：实际位于「${loc}」，${present ? '当前在场（与玩家同处一处）' : '当前不在场'}${present ? '' : '；不得让他/她出现在当前场景、隔空回应或“刚巧赶到”'}。`;
   });
   if (!rows.length) return '';
-  return `\n【系统事实 · 玩家本回合提到的角色】\n${rows.join('\n')}\n玩家的说法可能是记错、听说或猜测；以上为权威事实，冲突时一律以此为准。\n`;
+  const conflicts = locationClaimConflicts(s, t);
+  let conflictText = '';
+  if (conflicts.length) {
+    conflictText = '\n【位置冲突警示 · 必须遵守】\n玩家本回合对以下角色的位置陈述与权威事实冲突：\n' + conflicts.map(c => {
+      if (c.present) {
+        return `- ${c.name}：玩家称其「${c.claim}」，但实际位于「${c.actual}」，此刻就在当前场景、并未离开。这只是玩家的记错、误传或试探，不是世界事实。不得写成他/她不在场、已出门、没出现或“果然不在”，必须让其继续留在当前场景；可由该角色本人或在场者自然纠正玩家。`;
+      }
+      return `- ${c.name}：玩家称其「${c.claim}」，但实际位于「${c.actual}」，此刻不在当前场景。不得让其出现、隔空回应或被“叫来”，可由在场者自然纠正玩家。`;
+    }).join('\n');
+  }
+  return `\n【系统事实 · 玩家本回合提到的角色】\n${rows.join('\n')}\n玩家的说法可能是记错、听说、猜测或试探；以上为权威事实，冲突时一律以此为准。${conflictText ? conflictText + '\n' : ''}\n`;
 }
 const LOCATION_CLAIM_RULE = `【位置与错误陈述 · 必须遵守】
 - 上方「角色位置表」是唯一权威。玩家关于他人所在地的陈述可能是记错、听说、猜测或试探，绝不能据此修改任何角色的位置。
+- 玩家行动里断言某角色“不在家”“不在这里”“已经出门”或“去了别处”时，这只是玩家的认知或试探，绝不构成世界事实；不得把实际在场的角色写成不在家、离开或没出现，也不得把实际不在场者写成在场。
+- 不得用旁白确认玩家的错误前提（如“他果然不在家”“屋里空无一人”）；实际在场的角色必须继续留在当前场景并正常参与。
 - 玩家说错时，不得让不在场者出现在当前场景，也不得让其隔空回话或「刚巧赶到」。
 - 场上有其他角色时，让其中一人自然地纠正玩家（例如「你记错了吧？他今日根本没去那儿」），并可顺带说出位置表里的实际地点；无人时，可写玩家自己反应过来（自语），或写玩家尚未察觉，但叙述本身不得确认其错误说法。
 - 只有玩家本人明确动身时，才可写玩家位置变化；回忆、询问、转述他人的去向不算移动。`;
@@ -2407,7 +2507,7 @@ ${charProfile(npc, '')}
 【2.1 · 你的位置（既定事实）】
 你现在位于「${npc.currentLocation || '未知'}」。这是事实，不因玩家的说法而改变。
 地理层级规范：${locationSchema(s)}
-
+${mentionedNPCFacts(s, actionText)}
 【3 · 世界规则与地理】
 （见【1 · 世界设定】，已完整注入，避免重复）
 
@@ -2574,6 +2674,9 @@ ${s.instance.currentTime}
 【当前同场景角色】
 ${others}
 
+【玩家是否在场】
+${sameLocation(s.player.currentLocation, npc.currentLocation) ? '玩家当前与你同处一处。' : '玩家当前不在你身边，不知道你此刻在做什么；不要与玩家对话，也不要让玩家出现在你的行动里。'}
+
 【你的工作记忆 L1】
 ${l1Block(s, npc.id, 5)}
 
@@ -2721,10 +2824,18 @@ ${charProfile(s.player, '')}
 【玩家当前位置】
 ${s.player.currentLocation || '尚未定位'}
 
+【角色位置表 · 权威】
+${npcLocationRoster(s)}
+
 【要求】
 1. 3-4 段、约 350-600 字；从玩家当前位置的具体感官细节切入。
-2. 至少让一个同场景 NPC 自然出现并有一句台词或动作；不要介绍所有人。
-3. 不替玩家做决定，不输出选项。结尾留一个可行动的钩子。
+2. 若角色位置表中存在当前在场（与玩家同场景）的已建档 NPC，至少让其中一位自然出现并有一句台词或动作；不要介绍所有人。
+3. 当前不在场的角色不得出现在本场景，也不得被写成已经来到玩家身边或隔空回应。
+4. 若同场景没有已建档 NPC，可写环境与不建档的临时次要角色，但不得凭空让位置表中的不在场角色登场。
+5. 角色位置表是当前世界实例的真实状态，受当前剧情阶段与角色位置约束；不得改写、忽略或凭空调整任何已建档角色的位置。
+6. 不替玩家做决定，不输出选项。结尾留一个可行动的钩子。
+
+${LOCATION_CLAIM_RULE}
 
 ${locationBlockInstruction(s, s.player.currentLocation)}`,
     user: '请写出玩家进入世界后的开场。'
@@ -2882,6 +2993,12 @@ function advanceStage(s, opt) {
   s.story.stageId = target.id;
   s.story.stageEnteredAt = s.instance.currentTime;
   s.story.planStatus = 'ok';
+  const targetStage = stageById(s, target.id) || target;
+  if (targetStage && Array.isArray(targetStage.npcLocations) && targetStage.npcLocations.length) {
+    applyStageNpcLocations(s, targetStage, { updateSeed: false });
+  } else if (targetStage && hasLLM('tiandao', s)) {
+    ensureStageNpcLocations(s, targetStage, { apply: true, updateSeed: false }).catch(() => { });
+  }
   s.messages.push({
     id: uid('m'), role: 'system', kind: 'stage',
     text: `阶段推进：第${cur.order}阶段「${cur.name}」→ 第${target.order}阶段「${target.name}」`,
@@ -2904,6 +3021,7 @@ async function maybeAdvanceStage(s, force) {
   if (nxt.detailStatus !== 'detailed' && hasLLM('tiandao', s)) {
     try { await detailStage(s, nxt.id); } catch (e) { }
   }
+  try { await ensureStageNpcLocations(s, nxt, { apply: false }); } catch (e) { }
   const ok = advanceStage(s, { to: nxt.id, force: true });
   if (ok) recheckArcConsistency(s).catch(() => { });
   return ok;
@@ -2927,6 +3045,7 @@ function offerStageAdvance(s) {
         if (nx.detailStatus !== 'detailed' && hasLLM('tiandao', s)) {
           try { toast('正在细化下一阶段…'); await detailStage(s, nx.id); } catch (e) { }
         }
+        try { await ensureStageNpcLocations(s, nx, { apply: false }); } catch (e) { }
         advanceStage(s, { to: nx.id, force: true });
         renderAll();
         recheckArcConsistency(s).then(() => { if (s.id === DB.activeId) { renderLeft(); renderRight(); } }).catch(() => { });
@@ -3094,6 +3213,7 @@ function arcSkeletonPrompt(s, audit, requirement) {
         "forbidden": ["现阶段不可理解或不可知道的事"], "rumors": ["可能是错的传闻"]
       },
       "cast": { "allowed_tiers": ["可出场层级"], "forbidden": ["本阶段不得直接出场的角色/势力"] },
+      "npc_locations": [ { "name": "已有角色姓名", "location": "该角色在本阶段开始时的完整地理位置（符合地理层级）" } ],
       "world_events": [ { "title": "事件名", "when": "第 10–20 日", "trigger": "触发方式", "importance": 6 } ],
       "forbidden_terms": ["一旦出现就会剧透的具体词"]
     }
@@ -3101,6 +3221,7 @@ function arcSkeletonPrompt(s, audit, requirement) {
 }
 硬性要求：
 - 只写骨架，不要写 setting_delta、growth、reveals；这些会在后续「细化」时补齐。
+- 每个阶段必须给出 1–3 位关键已有 NPC 在本阶段开始时的 npc_locations（姓名 + 完整地理位置），必须与该阶段 summary 的角色所在位置一致，并符合该阶段可及地理；不得虚构新角色作为常驻 NPC。
 - 第一阶段必须贴合玩家当前身份与已知信息，不得出现后期真相。
 - 认知边界逐阶段放宽：境界、阶层、地理、势力、人际五个轴都要写。
 - forbidden_terms 要具体（人名、地名、术语），不要写抽象描述。
@@ -3127,6 +3248,7 @@ function stageDetailPrompt(s, st) {
 - setting_delta 给出 3–6 条本阶段专属设定。
 - world_events 给出 2–4 个本阶段可能发生的大事，含触发方式。
 - growth 给出玩家与 1–3 位关键 NPC 的预期节点（软规划）。
+- npc_locations 给出 1–3 位关键已有 NPC 在本阶段开始时的完整地理位置（name + location），必须与 summary、setting_delta、cognition.geography 一致；若角色位置随阶段变化，按本阶段开始时重写，位置必须使用完整地理层级。
 - cognition 五轴写清楚，forbidden 至少 3 条。
 - forbidden_terms 给出 3–8 个具体禁忌词。
 - 不得与已发生事实冲突。
@@ -3147,7 +3269,7 @@ function arcCheckPrompt(s) {
     system: `你是剧情规划器的「一致性校对」模块。检查阶段之间、阶段与玩家档案之间是否有矛盾或剧透风险。
 只输出 JSON：
 {"ok": true/false, "issues": [{"stage":"阶段名","problem":"问题","fix":"建议修正"}]}
-只报真正的问题：未来信息漏进早期阶段、成长节点与角色档案冲突、事件与时间线冲突、认知边界跳级。没有就 ok=true、issues=[]。`,
+只报真正的问题：未来信息漏进早期阶段、成长节点与角色档案冲突、事件与时间线冲突、认知边界跳级、npc_locations 与阶段摘要 / 角色身份 / 地理层级矛盾。没有就 ok=true、issues=[]。`,
     user: `玩家档案：${charProfile(s.player, '')}
 阶段规划：
 ${JSON.stringify((s.world.storyArc || {}).stages || [], null, 2)}`
@@ -3438,11 +3560,99 @@ async function planStoryArc(s, opt) {
   return arc;
 }
 
+function stageNpcLocationsBrief(st) {
+  const rows = (st && Array.isArray(st.npcLocations)) ? st.npcLocations : [];
+  return rows.length ? rows.map(x => `- ${x.name}：${x.location}`).join('\n') : '（无）';
+}
+function stageLocationsText(st) {
+  const rows = (st && Array.isArray(st.npcLocations)) ? st.npcLocations : [];
+  return rows.map(x => `${x.name} | ${x.location}`).join('\n');
+}
+/** 把阶段定义中的角色起始位置写入当前世界实例；只在进入阶段 / 初始化实例时调用。 */
+function applyStageNpcLocations(s, stage, opt) {
+  if (!s || !stage) return [];
+  const o = opt || {};
+  const rows = Array.isArray(stage.npcLocations) ? stage.npcLocations : [];
+  const applied = [];
+  for (const row of rows) {
+    if (!row || !row.name || !row.location) continue;
+    const name = String(row.name).trim();
+    const loc = normalizeLocation(row.location);
+    if (!loc || isPlaceholderLocation(s, loc)) continue;
+    const npc = (s.npcs || []).find(n => n && !n.auto && String(n.name || '').trim() === name)
+      || (s.npcs || []).find(n => n && !n.auto && n.name && (n.name.includes(name) || name.includes(n.name)));
+    if (!npc) continue;
+    npc.currentLocation = loc;
+    applied.push({ id: npc.id, name: npc.name, location: loc });
+    if (o.updateSeed && s.seed && s.seed.npcLocations) s.seed.npcLocations[npc.id] = loc;
+  }
+  if (applied.length && typeof dbgEnabled === 'function' && dbgEnabled()) {
+    dbgLog({ type: 'stage_locations', storyId: s.id, stageId: stage.id, applied });
+  }
+  return applied;
+}
+function stageLocationPrompt(s, st) {
+  const npcs = (s.npcs || []).filter(n => n && !n.auto).slice(0, 24).map(n =>
+    `- ${n.name}（${n.occupation || '身份未定'}）：档案位置「${n.currentLocation || '未知'}」`).join('\n') || '（无）';
+  const delta = (st.settingDelta || []).filter(d => d.visibility !== 'hidden')
+    .map(d => `- ${d.path}：${d.value}`).join('\n') || '（无）';
+  const geo = (st.cognition && st.cognition.geography) || [];
+  return {
+    system: `你是剧情规划器的「阶段角色位置」模块。请根据当前阶段，决定已有 NPC 在该阶段开始时的具体位置。
+只输出一个 JSON 对象，不要 Markdown、不要解释：
+{"npc_locations":[{"name":"已有角色姓名","location":"完整地理层级"}]}
+要求：
+- 只能使用「已有角色」中出现的姓名，不得虚构新角色；选 1–3 位与本阶段最相关的 NPC。
+- 位置必须符合世界地理层级「${locationSchema(s)}」，并与阶段摘要、设定增量、可及地理一致；不得出现在本阶段尚未可及或已被禁止出场的地点。
+- 若阶段摘要表明某角色与玩家同处 / 在客栈 / 在家中，就写出对应的完整地点；若该角色本阶段在别处，也给出合理完整地点。
+- 只输出 JSON。`,
+    user: `世界：${s.world.name}
+世界地理层级：${locationSchema(s)}
+玩家角色：${s.player.name}（${s.player.occupation || '身份未定'}）；当前位置：${s.player.currentLocation || '未知'}
+当前世界时间：${s.instance.currentTime}
+
+阶段：第 ${st.order} 阶段「${st.name}」
+阶段摘要：${st.summary || '（无）'}
+时间跨度：${st.span || '（未定）'}
+本阶段设定增量：
+${delta}
+可及地理：${geo.join('、') || '（未定）'}
+本阶段不得直接出场：${((st.cast && st.cast.forbidden) || []).join('、') || '（无）'}
+
+已有角色：
+${npcs}`
+  };
+}
+/** 若阶段还没有 npcLocations，用一次规划调用补齐，再写入实例。 */
+async function ensureStageNpcLocations(s, stage, opt) {
+  const o = opt || {};
+  if (!s || !stage) return [];
+  if (!Array.isArray(stage.npcLocations) || !stage.npcLocations.length) {
+    if (hasLLM('tiandao', s)) {
+      try {
+        const p = stageLocationPrompt(s, stage);
+        const res = await llmChat([
+          { role: 'system', content: p.system },
+          { role: 'user', content: p.user }
+        ], { kind: 'tiandao', story: s, maxTokens: 600, temperature: 0.35, stream: false });
+        const j = extractJSON(res.text || '');
+        const rows = normalizeStageNpcLocations(j && (j.npc_locations || j.npcLocations || j));
+        if (rows.length) {
+          stage.npcLocations = rows;
+          if (typeof saveDB === 'function') saveDB();
+        }
+      } catch (e) { }
+    }
+  }
+  if (o.apply === false) return stage.npcLocations || [];
+  return applyStageNpcLocations(s, stage, o);
+}
+
 function priorStagesBrief(stages, budget) {
   const list = stages || [];
   if (!list.length) return '（无；这是第一个阶段）';
   const total = Math.max(1200, Number(budget) || 5000);
-  const parts = list.map(st => `第 ${st.order} 阶段「${st.name}」：${st.summary || ''}\n认知边界：${JSON.stringify(st.cognition || {})}\n出场限制：${JSON.stringify(st.cast || {})}`);
+  const parts = list.map(st => `第 ${st.order} 阶段「${st.name}」：${st.summary || ''}\n认知边界：${JSON.stringify(st.cognition || {})}\n出场限制：${JSON.stringify(st.cast || {})}\nNPC 起始位置：${JSON.stringify(st.npcLocations || [])}`);
   const full = parts.join('\n\n');
   if (full.length <= total) return full;
   const per = Math.max(180, Math.floor(total / parts.length) - 12);
@@ -3468,11 +3678,13 @@ function singleStagePrompt(s, o) {
     "forbidden": ["现阶段不可理解或不可知道的事"], "rumors": ["可能是错的传闻"]
   },
   "cast": { "allowed_tiers": ["可出场层级"], "forbidden": ["本阶段不得直接出场的角色/势力"] },
+  "npc_locations": [ { "name": "已有角色姓名", "location": "该角色在本阶段开始时的完整地理位置（符合地理层级）" } ],
   "world_events": [ { "title": "事件名", "when": "第 10–20 日", "trigger": "触发方式", "importance": 6 } ],
   "forbidden_terms": ["一旦出现就会剧透的具体词"]
 }}
 硬性要求：
 - 只写骨架，不要写 setting_delta、growth、reveals；这些会在后续「细化」时补齐。
+- 必须给出 1–3 位关键已有 NPC 在本阶段开始时的 npc_locations（姓名 + 完整地理位置），与该阶段 summary、cognition.geography 及既往阶段连续；不得虚构新角色作为常驻 NPC。
 - 必须承接「既往阶段」的结束状态，不得与已发生事实矛盾；不得提前写出后续阶段的真相。
 - 玩家对本阶段的明确要求优先级最高；在不违背世界基础设定与既往阶段的前提下尽量满足。
 - 认知边界必须与既往阶段连续，只能逐步放宽，不能跳级。
@@ -3814,8 +4026,11 @@ function isLocationClaim(s, text) {
     || /(?:^|[，,。；;])\s*(?:往|朝|向)[^，。；！？]{0,10}(?:走|去|行|迈|踏|上|下)/.test(t)
     || /(?:上楼|下楼|走进|踏入|动身|出发|起身离开)/.test(t);
   if (selfMove) return false;
+  const namesNPC = (s.npcs || []).some(n => n && n.name && t.includes(n.name));
+  const locClaim = /(不在家|没在家|不在屋里|不在房中|不在房里|不在客栈|不在这里|不在此处|不在场|不在|没在|出去了|出门了|离开了|走了|还没回来|没回来|没有回来|回家|回来了|在家|在屋里|在这里|就在|去了|去了哪)/.test(t);
   const claim = /(记得|想起|听说|据说|回忆|印象中|是不是|在哪|去了哪|去过哪)/.test(t)
-    || (/[？?]\s*$/.test(t) || /(吗|呢)\s*[。！!]?\s*$/.test(t)) && (s.npcs || []).some(n => n.name && t.includes(n.name));
+    || (namesNPC && locClaim)
+    || ((/[？?]\s*$/.test(t) || /(吗|呢)\s*[。！!]?\s*$/.test(t)) && namesNPC);
   return claim;
 }
 /** NPC 是否在自己的动作里真的离开了原处；只靠玩家话术带出的位置一律丢弃。 */
@@ -3855,6 +4070,95 @@ function sanitizeReactionLocation(s, npc, r, actionText) {
     return true;
   }
   return false;
+}
+
+/* ---------------- 玩家错误位置描述的叙事防线 ----------------
+   玩家在行动里说“某 NPC 不在家 / 已经出门 / 就在这里”等，只是玩家的认知或试探。
+   权威事实是角色位置表：生成后若叙事把错误说法当成事实，先让模型校正；失败则移除冲突句并补一句纠正。 */
+function locationConflictHits(narrative, conflicts) {
+  const list = Array.isArray(conflicts) ? conflicts : [];
+  if (!list.length) return [];
+  const sentences = String(narrative || '').match(/[^。！？!?\n]+[。！？!?]?/g) || [];
+  const hits = [];
+  for (const sentence of sentences) {
+    let hit = false;
+    const clauses = sentence.split(/[，,；;]/);
+    for (const c of list) {
+      const name = String(c.name || '');
+      if (!name) continue;
+      const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      for (const clause of clauses) {
+        if (clause.includes(name)) {
+          if (c.present) {
+            const negated = /(?:并没有|并未|没有|并非|不是|未曾|不曾)(?:离开|出门|出去|外出|走|不在|离去)/.test(clause);
+            const away = new RegExp(esc + '[^。！？!?\\n]{0,14}(?:不在家|没在家|不在屋|不在房|不在店|不在客栈|不在这里|不在此处|不在场|不在|没在|已经?出门|出门了|已经?出去|出去了|外出|已?离开|离开了|走了|没回来|没有回来|不见了)').test(clause);
+            const confirmedAway = /(?:果然|果真)[^，。！？!?\\n]{0,6}(?:不在|没在|出门|出去|离开|走了|没回来|没人)/.test(clause);
+            if ((away || confirmedAway) && !negated) hit = true;
+          } else {
+            const presentAct = new RegExp(esc + '[^。！？!?\\n]{0,12}(?:说|道|笑|点头|摇头|开口|回答|应声|出现|站在|坐在|走到|走进|推门|抬头|看过来|伸手|递|迎)').test(clause);
+            const presentSay = new RegExp(esc + '[^。！？!?\\n]{0,10}(?:就在这里|就在此处|就在眼前|就在这儿|就在屋里|就在店里|果然在|果然在这里|已经到了|赶到了|在此处)').test(clause);
+            const absentContext = /(没有|没|未|不见|不在|并未|并未曾)/.test(clause);
+            if ((presentAct || presentSay) && !absentContext) hit = true;
+          }
+        } else if (c.present) {
+          const empty = /(空无一人|空荡荡|不见人影|不见一个人|没有半个人影|只有你(?:一)?人|只剩你(?:一)?人|屋里没人|家中无人|一个人也没有)/.test(clause);
+          const emptyNeg = /(?:并非|不是|并不|并未|绝非|不是真的)[^，。！？!?\\n]{0,4}(?:空无一人|空荡荡|不见人影|不见一个人|没有半个人影|只有你(?:一)?人|只剩你(?:一)?人|屋里没人|家中无人|一个人也没有)/.test(clause);
+          if (empty && !emptyNeg) hit = true;
+        }
+      }
+    }
+    if (hit) hits.push(sentence.trim());
+  }
+  return hits;
+}
+function fallbackLocationRewrite(narrative, conflicts) {
+  const hitSet = new Set(locationConflictHits(narrative, conflicts));
+  const sentences = String(narrative || '').match(/[^。！？!?\n]+[。！？!?]?/g) || [];
+  let kept = sentences.filter(x => !hitSet.has(x.trim())).join('').trim();
+  const fixes = conflicts.map(c => c.present
+    ? `${c.name}并未离开，仍在${c.actual}。`
+    : `${c.name}此刻并不在这里。`);
+  kept = [kept, fixes.join('')].filter(Boolean).join('\n\n');
+  return kept.trim();
+}
+async function guardLocationClaims(s, narrative, actionText, conflicts) {
+  const list = Array.isArray(conflicts) ? conflicts : [];
+  if (!list.length) return narrative;
+  const hits = locationConflictHits(narrative, list);
+  if (!hits.length) return narrative;
+  let out = '';
+  let action = 'fallback';
+  if (hasLLM('tiandao', s)) {
+    try {
+      const facts = list.map(c => c.present
+        ? `- ${c.name}：实际位于「${c.actual}」，此刻与玩家同处当前场景、并未离开；玩家却称其「${c.claim}」。必须让${c.name}继续留在当前场景，并由其本人或在场者自然纠正玩家，不得写成不在场 / 已出门 / 没出现。`
+        : `- ${c.name}：实际位于「${c.actual}」，此刻不在当前场景；玩家却称其「${c.claim}」。不得让${c.name}出现、发声或隔空回应，可由在场者纠正玩家。`).join('\n');
+      const res = await llmChat([
+        { role: 'system', content: `你是叙事位置一致性校正器。下面叙事把玩家对角色位置 / 是否在家的错误说法当成了事实，违背权威角色位置表。
+只输出修正后的完整叙事正文，不要解释、不要 JSON、不要位置块、不要标题。
+权威事实与要求：
+${facts}
+要求：
+1. 保留未冲突的情节、氛围与段落，只改写冲突部分。
+2. 实际在场的角色必须仍在当前场景并正常参与，可自然纠正玩家；不得用旁白确认玩家的错误前提。
+3. 实际不在场的角色不得出现在当前场景、不得隔空回应，也不得“刚巧赶到”。
+4. 不得改变任何角色的实际位置，不引入新的秘密或未来信息。` },
+        { role: 'user', content: `玩家行动（其中的位置说法可能是错的，只用于理解场景）：${clampText(actionText, 500)}\n\n原叙事：\n${narrative}` }
+      ], { kind: 'tiandao', story: s, maxTokens: Math.min(2000, Math.max(800, Math.ceil(String(narrative || '').length * 1.6))), temperature: 0.35, stream: false });
+      const parsed = parseLocationBlock(res && res.text || '');
+      const cand = String(parsed.text || '').trim();
+      if (cand && !locationConflictHits(cand, list).length) { out = cand; action = 'rewrite'; }
+    } catch (e) { }
+  }
+  if (!out) {
+    out = fallbackLocationRewrite(narrative, list);
+    action = 'strip';
+  }
+  if (!out) out = narrative;
+  if (typeof dbgEnabled === 'function' && dbgEnabled()) {
+    dbgLog({ type: 'loc_claim_guard', storyId: s.id, action, hits: hits.slice(0, 4), conflicts: list.map(c => ({ name: c.name, actual: c.actual, present: c.present, claim: c.claim })) });
+  }
+  return out;
 }
 
 /* ---------------- 玩家点名的人必须在场 ---------------- */
@@ -4239,6 +4543,8 @@ async function runRound(s, { actionText, roundId, userMsg, refresh }) {
     const parsed = parseLocationBlock(raw);
     let narrative = parsed.text || raw;
     narrative = governNarrative(s, narrative);
+    const locConflicts = locationClaimConflicts(s, actionText);
+    if (locConflicts.length) narrative = await guardLocationClaims(s, narrative, actionText, locConflicts);
     if (storyModeOn(s)) {
       const reasons = stageDeviationSignals(s, narrative + '\n' + actionText);
       if (reasons.length) markPlanStale(s, reasons);
@@ -4567,6 +4873,11 @@ async function generateOpening(s) {
   toast('天道正在编织开场…');
   try {
     await ensureStartLocation(s);
+    // 剧情模式：开场前按当前阶段初始化 NPC 位置，确保开场叙事受当前阶段约束。
+    if (storyModeOn(s)) {
+      const st = currentStage(s);
+      if (st) await ensureStageNpcLocations(s, st, { apply: true, updateSeed: s.messages.length === 0 });
+    }
     // 自定义世界的 NPC 若没有位置，让其中 1-2 个出现在玩家附近
     const preset = PRESETS.find(p => p.id === s.world.presetId);
     if (!preset) {
@@ -4723,77 +5034,98 @@ function npsGroups(s) {
   }
   return groups;
 }
-async function autonomousTick(s) {
+function autonomyCandidates(s) {
+  const playerLoc = s.player.currentLocation || '';
+  return (s.npcs || []).filter(n => {
+    if (!n || !n.name || n.auto) return false;
+    if (!n.currentLocation || isPlaceholderLocation(s, n.currentLocation)) return false;
+    // 玩家不在场（不与该 NPC 同处一地）时才允许后台自主行动。
+    return !sameLocation(n.currentLocation, playerLoc);
+  });
+}
+async function autonomousTick(s, opt) {
+  const o = opt || {};
   if (document.hidden) return;
   if (generating) return;
   if (!hasLLM('character', s) && !hasLLM('tiandao', s)) return;
   if (s.instance.timeStatus !== 'running') return;
-  if ((s.instance._pendingAuto || 0) < AUTONOMY_MIN) return;
-  const groups = npsGroups(s);
-  const locs = Object.keys(groups);
-  if (!locs.length) { s.instance._pendingAuto = 0; return; }
-
-  const playerLoc = s.player.currentLocation;
-  let candidates = locs.slice();
-  // 玩家所在位置 30% 概率触发，避免抢戏
-  candidates = candidates.filter(loc => {
-    if (!sameLocation(loc, playerLoc)) return true;
-    return Math.random() < 0.3;
-  });
-  if (!candidates.length) { s.instance._pendingAuto = 0; return; }
-  const loc = candidates[Math.floor(Math.random() * candidates.length)];
-  const npc = groups[loc][Math.floor(Math.random() * groups[loc].length)];
-  s.instance._pendingAuto = Math.max(0, (s.instance._pendingAuto || 0) - AUTONOMY_MIN);
-  if (!npc) return;
-
-  const sceneNPCsList = s.npcs.filter(n => sameLocation(n.currentLocation, loc) && n.id !== npc.id);
+  const now = nowTs();
+  const nextAt = Number(s.instance._autoNextAt) || 0;
+  // tick 调度按现实 1 分钟节拍（scheduled）；直接调用保留旧 _pendingAuto 兼容，供测试与旧存档使用。
+  if (o.scheduled) {
+    if (now < nextAt) return;
+  } else if ((s.instance._pendingAuto || 0) < AUTONOMY_MIN) {
+    return;
+  }
+  if (s._autoBusy) return;
+  s._autoBusy = true;
   try {
-    const p = autonomousSystemPrompt(s, npc, sceneNPCsList);
-    const res = await llmChat([{ role: 'system', content: p.system }, { role: 'user', content: p.user }],
-      { kind: 'character', story: s, maxTokens: 700, temperature: 0.85, stream: false });
-    const parsed = parseLocationBlock(res.text || '');
-    let text = sanitizeAutonomousText(parsed.text || '');
-    if (!text) return;
-    text = governNarrative(s, text);
-    text = sanitizeAutonomousText(text);
-    if (!text) return;
-    const wasPlaceholder = isPlaceholderLocation(s, npc.currentLocation);
-    if (parsed.location && (parsed.moved || wasPlaceholder)) {
-      const newLoc = await resolveLocation(s, parsed.location, text, !!parsed.moved, npc.currentLocation);
-      if (newLoc) npc.currentLocation = newLoc;
-    }
-    const roundId = uid('r');
-    if (dbgEnabled()) dbgLog({ type: 'auto', storyId: s.id, roundId, npc: npc.name, location: npc.currentLocation || loc, len: text.length, head: dbgRedact(text, 200) });
-    const entry = {
-      id: uid('auto'), npcId: npc.id, speaker: npc.name, text,
-      location: npc.currentLocation || loc, time: s.instance.currentTime, ts: nowTs(), roundId
-    };
-    if (!Array.isArray(s.autoLog)) s.autoLog = [];
-    s.autoLog.push(entry);
-    if (s.autoLog.length > 20) s.autoLog = s.autoLog.slice(-20);
-    addL1(s, roundId, npc.id, `你${clampText(text, 100)}`);
-    // 后台自主行为不写入玩家 L1 / 前台 messages，也不触发对话界面渲染；
-    // 若判定为世界级事件，judgeSignificance 会写入事件簿，由玩家在世界事件簿查看。
-    extractMemories(s, text, `${npc.name}在无人推动时自行行动。`, [npc.id], roundId, entry.id, {
-      noPlayer: true,
-      background: true,
-      location: npc.currentLocation || loc,
-      local: () => [{
-        charId: npc.id, type: 'episodic', time: s.instance.currentTime, location: npc.currentLocation || loc,
-        people: sceneNPCsList.map(n => n.name), event: clampText(text.replace(/\s+/g, ' '), 200),
-        importance: /死|杀|血|断|毁|真相|秘密|突破|背叛|盟|宣战|陨落/.test(text) ? 8 : 3,
-        roundId, stageId: storyModeOn(s) ? s.story.stageId : ''
-      }]
-    }).then(() => {
+    const candidates = autonomyCandidates(s);
+    if (!candidates.length) {
+      // 没有「玩家不在场」的 NPC：本轮不行动，但仍消耗这个现实分钟节拍。
+      s.instance._autoNextAt = now + AUTONOMY_REAL_MS;
+      s.instance._pendingAuto = 0;
       saveDB();
-      if (s.id === DB.activeId) renderRight();
-    }).catch(() => { });
-    judgeSignificance(s, text, 'NPC 自主行为', roundId).then(ev => {
-      if (ev) { saveDB(); if (s.id === DB.activeId) renderRight(); }
-    }).catch(() => { });
-    s.updatedAt = nowTs();
-    saveDB();
-  } catch (e) { }
+      return;
+    }
+    // 记录下一次节拍并清掉旧世界分钟计数，保证现实 1 分钟一次。
+    s.instance._autoNextAt = now + AUTONOMY_REAL_MS;
+    s.instance._pendingAuto = Math.max(0, (s.instance._pendingAuto || 0) - AUTONOMY_MIN);
+    const cursor = Math.max(0, Number(s.instance._autoCursor) || 0);
+    const npc = candidates[cursor % candidates.length];
+    s.instance._autoCursor = (cursor + 1) % Math.max(1, candidates.length);
+    const loc = npc.currentLocation;
+    const sceneNPCsList = s.npcs.filter(n => n && n.id !== npc.id && n.currentLocation && sameLocation(n.currentLocation, loc));
+    try {
+      const p = autonomousSystemPrompt(s, npc, sceneNPCsList);
+      const res = await llmChat([{ role: 'system', content: p.system }, { role: 'user', content: p.user }],
+        { kind: 'character', story: s, maxTokens: 700, temperature: 0.85, stream: false });
+      const parsed = parseLocationBlock(res.text || '');
+      let text = sanitizeAutonomousText(parsed.text || '');
+      if (!text) return;
+      text = governNarrative(s, text);
+      text = sanitizeAutonomousText(text);
+      if (!text) return;
+      const wasPlaceholder = isPlaceholderLocation(s, npc.currentLocation);
+      if (parsed.location && (parsed.moved || wasPlaceholder)) {
+        const newLoc = await resolveLocation(s, parsed.location, text, !!parsed.moved, npc.currentLocation);
+        if (newLoc) npc.currentLocation = newLoc;
+      }
+      const roundId = uid('r');
+      if (dbgEnabled()) dbgLog({ type: 'auto', storyId: s.id, roundId, npc: npc.name, location: npc.currentLocation || loc, len: text.length, head: dbgRedact(text, 200) });
+      const entry = {
+        id: uid('auto'), npcId: npc.id, speaker: npc.name, text,
+        location: npc.currentLocation || loc, time: s.instance.currentTime, ts: nowTs(), roundId
+      };
+      if (!Array.isArray(s.autoLog)) s.autoLog = [];
+      s.autoLog.push(entry);
+      if (s.autoLog.length > 20) s.autoLog = s.autoLog.slice(-20);
+      addL1(s, roundId, npc.id, `你${clampText(text, 100)}`);
+      // 后台自主行为不写入玩家 L1 / 前台 messages，也不触发对话界面渲染；
+      // 若判定为世界级事件，judgeSignificance 会写入事件簿，由玩家在世界事件簿查看。
+      extractMemories(s, text, `${npc.name}在无人推动时自行行动。`, [npc.id], roundId, entry.id, {
+        noPlayer: true,
+        background: true,
+        location: npc.currentLocation || loc,
+        local: () => [{
+          charId: npc.id, type: 'episodic', time: s.instance.currentTime, location: npc.currentLocation || loc,
+          people: sceneNPCsList.map(n => n.name), event: clampText(text.replace(/\s+/g, ' '), 200),
+          importance: /死|杀|血|断|毁|真相|秘密|突破|背叛|盟|宣战|陨落/.test(text) ? 8 : 3,
+          roundId, stageId: storyModeOn(s) ? s.story.stageId : ''
+        }]
+      }).then(() => {
+        saveDB();
+        if (s.id === DB.activeId) renderRight();
+      }).catch(() => { });
+      judgeSignificance(s, text, 'NPC 自主行为', roundId).then(ev => {
+        if (ev) { saveDB(); if (s.id === DB.activeId) renderRight(); }
+      }).catch(() => { });
+      s.updatedAt = nowTs();
+      saveDB();
+    } catch (e) { }
+  } finally {
+    s._autoBusy = false;
+  }
 }
 async function offlineFill(s) {
   if (s.instance.timeStatus !== 'running') return;
@@ -4841,7 +5173,8 @@ function tick() {
   }
   const s0 = activeStory();
   const running = !!s0 && s0.instance.timeStatus === 'running';
-  const due = running && ((s0.instance._pendingAuto || 0) >= AUTONOMY_MIN || (s0.instance._eventClock || 0) >= 360);
+  const autoDue = running && now >= (Number(s0.instance._autoNextAt) || 0);
+  const due = running && (autoDue || (s0.instance._eventClock || 0) >= 360);
   if (changed || due) {
     saveDB();
     const s = s0;
@@ -4851,7 +5184,7 @@ function tick() {
       if (s.instance.timeStatus === 'running') {
         offlineFill(s).catch(() => { });
         if (s.id === DB.activeId && !generating) {
-          autonomousTick(s).catch(() => { });
+          if (autoDue) autonomousTick(s, { scheduled: true }).catch(() => { });
           maybeNaturalEvent(s).catch(() => { });
           maybeAdvanceStage(s).catch(() => { });
         }
@@ -4860,9 +5193,19 @@ function tick() {
   }
 }
 let TICK_TIMER = null;
+let AUTO_TIMER = null;
+/* 自主行动按现实 1 分钟节拍到期，独立于 30 秒一次的世界时间 tick；
+   5 秒检查一次只为减少定时误差，不写库、不推进世界时间。 */
+function autoTickOnly() {
+  const s = activeStory();
+  if (!s || s.instance.timeStatus !== 'running' || generating) return;
+  if (nowTs() >= (Number(s.instance._autoNextAt) || 0)) autonomousTick(s, { scheduled: true }).catch(() => { });
+}
 function startTick() {
   if (TICK_TIMER) clearInterval(TICK_TIMER);
   TICK_TIMER = setInterval(tick, TICK_MS);
+  if (AUTO_TIMER) clearInterval(AUTO_TIMER);
+  AUTO_TIMER = setInterval(autoTickOnly, 5000);
 }
 
 /* ---------------- 记忆巩固 ---------------- */
@@ -7218,6 +7561,8 @@ function pageCardCreate(id, mode) {
     story.instance.timeStatus = 'running';
     story.instance.lastTick = nowTs();
     story.instance.lastActiveTime = story.instance.currentTime;
+    story.instance._autoNextAt = nowTs() + AUTONOMY_REAL_MS;
+    story.instance._autoCursor = 0;
     // 剧情阶段不属于世界卡：新实例从空白规划开始，创建后再生成。
     story.story.enabled = false;
     DB.stories.unshift(story);
@@ -7870,14 +8215,26 @@ function pageStoryPlan(s, opt) {
     }
     if (e.target.closest('#planConfirm')) {
       if (!storyArcOf(s) || !s.world.storyArc.stages.length) return;
-      s.world.storyArc.enabled = true;
-      s.story = normalizeStoryState(Object.assign({}, s.story, {
-        enabled: true, arcVersion: s.world.storyArc.version,
-        stageId: s.world.storyArc.stages[0].id,
-        stageEnteredAt: s.instance.currentTime,
-        stageHistory: [{ stageId: s.world.storyArc.stages[0].id, from: s.instance.currentTime, to: '' }]
-      }), s.world);
-      saveDB();
+      if (STORY_PLAN_STATE.busy) return;
+      STORY_PLAN_STATE.busy = true; draw();
+      try {
+        const firstStage = s.world.storyArc.stages[0];
+        if (hasLLM('tiandao', s)) {
+          STORY_PLAN_STATE.msg = '正在初始化第 1 阶段的角色位置…'; draw();
+          await ensureStageNpcLocations(s, firstStage, { apply: false });
+        }
+        s.world.storyArc.enabled = true;
+        s.story = normalizeStoryState(Object.assign({}, s.story, {
+          enabled: true, arcVersion: s.world.storyArc.version,
+          stageId: firstStage.id,
+          stageEnteredAt: s.instance.currentTime,
+          stageHistory: [{ stageId: firstStage.id, from: s.instance.currentTime, to: '' }]
+        }), s.world);
+        applyStageNpcLocations(s, firstStage, { updateSeed: true });
+        saveDB();
+      } finally {
+        STORY_PLAN_STATE.busy = false;
+      }
       overlayStack = overlayStack.filter(o => o.page !== page); page.remove();
       renderAll();
       if (!s.messages.length) {
@@ -8142,6 +8499,7 @@ function pageStory(s) {
           if (nx.detailStatus !== 'detailed' && hasLLM('tiandao', s)) {
             try { toast('正在细化下一阶段…'); await detailStage(s, nx.id); } catch (err) { }
           }
+          try { await ensureStageNpcLocations(s, nx, { apply: false }); } catch (err) { }
           advanceStage(s, { to: nx.id, force: true });
           draw(); renderAll();
         }
@@ -8249,6 +8607,9 @@ function pageStageEdit(s, stageId, onDone) {
     <div class="field"><label>玩家节点 · 每行：时间 | 变化</label><textarea class="input" id="stGrowthPlayer" rows="3">${esc(stagePlayerMilestonesText(st))}</textarea></div>
     <div class="field"><label>NPC 节点 · 每行：姓名 | 身份 | 时间 | 变化</label><textarea class="input" id="stGrowthNpc" rows="4">${esc(stageNpcGrowthText(st))}</textarea></div>
 
+    <div class="group">NPC 本阶段起始位置</div>
+    <div class="field"><label>每行：姓名 | 完整地理位置（进入本阶段时写入实例；不写则按阶段自动生成）</label><textarea class="input" id="stNpcLocs" rows="3" placeholder="沈砚 | 临江镇·临江客栈·前堂">${esc(stageLocationsText(st))}</textarea></div>
+
     <div class="group">认知边界</div>
     <div class="two">
       <div class="field"><label>境界 / 能力上限</label><input class="input" id="stRealm" value="${esc(st.cognition.realm)}"></div>
@@ -8322,6 +8683,7 @@ function pageStageEdit(s, stageId, onDone) {
         scope: (c[3] || 'player').split(/[\/、,，]/).map(x => x.trim()).filter(Boolean),
         confidence: ['fact', 'rumor', 'false'].includes(c[4]) ? c[4] : 'fact'
       }));
+      st.npcLocations = normalizeStageNpcLocations(parsePipeLines(val('#stNpcLocs')).map(c => ({ name: c[0], location: c[1] })));
       st.cast = {
         allowedTiers: val('#stTiers').split(/[，,、]/).map(x => x.trim()).filter(Boolean),
         forbidden: val('#stCastForbid').split(/[，,、]/).map(x => x.trim()).filter(Boolean),
@@ -8371,8 +8733,11 @@ function resetInstance(s) {
       s.instance._pendingAuto = 0;
       s.instance._eventClock = 0;
       s.instance._timeCarry = 0;
+      s.instance._autoNextAt = nowTs() + AUTONOMY_REAL_MS;
+      s.instance._autoCursor = 0;
       delete s.instance._filling;
       delete s.instance._timeWarned;
+      delete s.instance._autoBusy;
       const restoreChar = (c, loc, key) => {
         if (!c) return;
         if (loc) c.currentLocation = loc;
@@ -8385,14 +8750,18 @@ function resetInstance(s) {
       s.npcs.forEach(n => restoreChar(n, (seed.npcLocations || {})[n.id], n.id));
       // 剧情模式：回到第一阶段，清空披露账本；阶段规划与世界设定保留。
       if (s.world && s.world.storyArc && s.world.storyArc.stages.length) {
+        const firstStage = s.world.storyArc.stages[0];
         s.story = normalizeStoryState({
           enabled: storyModeOn(s),
           arcVersion: s.world.storyArc.version,
-          stageId: s.world.storyArc.stages[0].id,
+          stageId: firstStage.id,
           stageEnteredAt: start,
-          stageHistory: [{ stageId: s.world.storyArc.stages[0].id, from: start, to: '' }],
+          stageHistory: [{ stageId: firstStage.id, from: start, to: '' }],
           disclosure: { facts: [] }
         }, s.world);
+        if (Array.isArray(firstStage.npcLocations) && firstStage.npcLocations.length) {
+          applyStageNpcLocations(s, firstStage, { updateSeed: true });
+        }
       }
       s.updatedAt = nowTs();
       saveDB(); renderAll(); closeDrawer('left');
@@ -8410,7 +8779,9 @@ function instanceMenu(id) {
       {
         label: s.instance.timeStatus === 'running' ? '暂停时间线' : '启动时间线', onClick: () => {
           s.instance.timeStatus = s.instance.timeStatus === 'running' ? 'paused' : 'running';
-          s.instance.lastTick = nowTs(); saveDB(); closeTop(); renderAll(); toast(s.instance.timeStatus === 'running' ? '时间线已启动' : '时间线已暂停');
+          s.instance.lastTick = nowTs();
+          if (s.instance.timeStatus === 'running') s.instance._autoNextAt = nowTs() + AUTONOMY_REAL_MS;
+          saveDB(); closeTop(); renderAll(); toast(s.instance.timeStatus === 'running' ? '时间线已启动' : '时间线已暂停');
         }
       },
       { label: '导出世界卡', onClick: () => { closeTop(); DB.activeId = id; saveDB(); renderAll(); pageExportCard(s); } },
@@ -8689,7 +9060,7 @@ function handleAct(act, el) {
   if (act === 'regen') { refreshLast(); return true; }
   if (act === 'del') { deleteFrom(el.dataset.id); return true; }
   if (act === 'tl:reset') { resetInstance(s); return true; }
-  if (act === 'tl:start') { s.instance.timeStatus = 'running'; s.instance.lastTick = nowTs(); saveDB(); renderAll(); toast('时间线已启动'); return true; }
+  if (act === 'tl:start') { s.instance.timeStatus = 'running'; s.instance.lastTick = nowTs(); s.instance._autoNextAt = nowTs() + AUTONOMY_REAL_MS; saveDB(); renderAll(); toast('时间线已启动'); return true; }
   if (act === 'tl:pause') { s.instance.timeStatus = 'paused'; saveDB(); renderAll(); toast('时间线已暂停'); return true; }
   if (act === 'tl:stop') {
     openDialog({

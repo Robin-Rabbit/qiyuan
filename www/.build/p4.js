@@ -187,8 +187,11 @@ function isLocationClaim(s, text) {
     || /(?:^|[，,。；;])\s*(?:往|朝|向)[^，。；！？]{0,10}(?:走|去|行|迈|踏|上|下)/.test(t)
     || /(?:上楼|下楼|走进|踏入|动身|出发|起身离开)/.test(t);
   if (selfMove) return false;
+  const namesNPC = (s.npcs || []).some(n => n && n.name && t.includes(n.name));
+  const locClaim = /(不在家|没在家|不在屋里|不在房中|不在房里|不在客栈|不在这里|不在此处|不在场|不在|没在|出去了|出门了|离开了|走了|还没回来|没回来|没有回来|回家|回来了|在家|在屋里|在这里|就在|去了|去了哪)/.test(t);
   const claim = /(记得|想起|听说|据说|回忆|印象中|是不是|在哪|去了哪|去过哪)/.test(t)
-    || (/[？?]\s*$/.test(t) || /(吗|呢)\s*[。！!]?\s*$/.test(t)) && (s.npcs || []).some(n => n.name && t.includes(n.name));
+    || (namesNPC && locClaim)
+    || ((/[？?]\s*$/.test(t) || /(吗|呢)\s*[。！!]?\s*$/.test(t)) && namesNPC);
   return claim;
 }
 /** NPC 是否在自己的动作里真的离开了原处；只靠玩家话术带出的位置一律丢弃。 */
@@ -228,6 +231,95 @@ function sanitizeReactionLocation(s, npc, r, actionText) {
     return true;
   }
   return false;
+}
+
+/* ---------------- 玩家错误位置描述的叙事防线 ----------------
+   玩家在行动里说“某 NPC 不在家 / 已经出门 / 就在这里”等，只是玩家的认知或试探。
+   权威事实是角色位置表：生成后若叙事把错误说法当成事实，先让模型校正；失败则移除冲突句并补一句纠正。 */
+function locationConflictHits(narrative, conflicts) {
+  const list = Array.isArray(conflicts) ? conflicts : [];
+  if (!list.length) return [];
+  const sentences = String(narrative || '').match(/[^。！？!?\n]+[。！？!?]?/g) || [];
+  const hits = [];
+  for (const sentence of sentences) {
+    let hit = false;
+    const clauses = sentence.split(/[，,；;]/);
+    for (const c of list) {
+      const name = String(c.name || '');
+      if (!name) continue;
+      const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      for (const clause of clauses) {
+        if (clause.includes(name)) {
+          if (c.present) {
+            const negated = /(?:并没有|并未|没有|并非|不是|未曾|不曾)(?:离开|出门|出去|外出|走|不在|离去)/.test(clause);
+            const away = new RegExp(esc + '[^。！？!?\\n]{0,14}(?:不在家|没在家|不在屋|不在房|不在店|不在客栈|不在这里|不在此处|不在场|不在|没在|已经?出门|出门了|已经?出去|出去了|外出|已?离开|离开了|走了|没回来|没有回来|不见了)').test(clause);
+            const confirmedAway = /(?:果然|果真)[^，。！？!?\\n]{0,6}(?:不在|没在|出门|出去|离开|走了|没回来|没人)/.test(clause);
+            if ((away || confirmedAway) && !negated) hit = true;
+          } else {
+            const presentAct = new RegExp(esc + '[^。！？!?\\n]{0,12}(?:说|道|笑|点头|摇头|开口|回答|应声|出现|站在|坐在|走到|走进|推门|抬头|看过来|伸手|递|迎)').test(clause);
+            const presentSay = new RegExp(esc + '[^。！？!?\\n]{0,10}(?:就在这里|就在此处|就在眼前|就在这儿|就在屋里|就在店里|果然在|果然在这里|已经到了|赶到了|在此处)').test(clause);
+            const absentContext = /(没有|没|未|不见|不在|并未|并未曾)/.test(clause);
+            if ((presentAct || presentSay) && !absentContext) hit = true;
+          }
+        } else if (c.present) {
+          const empty = /(空无一人|空荡荡|不见人影|不见一个人|没有半个人影|只有你(?:一)?人|只剩你(?:一)?人|屋里没人|家中无人|一个人也没有)/.test(clause);
+          const emptyNeg = /(?:并非|不是|并不|并未|绝非|不是真的)[^，。！？!?\\n]{0,4}(?:空无一人|空荡荡|不见人影|不见一个人|没有半个人影|只有你(?:一)?人|只剩你(?:一)?人|屋里没人|家中无人|一个人也没有)/.test(clause);
+          if (empty && !emptyNeg) hit = true;
+        }
+      }
+    }
+    if (hit) hits.push(sentence.trim());
+  }
+  return hits;
+}
+function fallbackLocationRewrite(narrative, conflicts) {
+  const hitSet = new Set(locationConflictHits(narrative, conflicts));
+  const sentences = String(narrative || '').match(/[^。！？!?\n]+[。！？!?]?/g) || [];
+  let kept = sentences.filter(x => !hitSet.has(x.trim())).join('').trim();
+  const fixes = conflicts.map(c => c.present
+    ? `${c.name}并未离开，仍在${c.actual}。`
+    : `${c.name}此刻并不在这里。`);
+  kept = [kept, fixes.join('')].filter(Boolean).join('\n\n');
+  return kept.trim();
+}
+async function guardLocationClaims(s, narrative, actionText, conflicts) {
+  const list = Array.isArray(conflicts) ? conflicts : [];
+  if (!list.length) return narrative;
+  const hits = locationConflictHits(narrative, list);
+  if (!hits.length) return narrative;
+  let out = '';
+  let action = 'fallback';
+  if (hasLLM('tiandao', s)) {
+    try {
+      const facts = list.map(c => c.present
+        ? `- ${c.name}：实际位于「${c.actual}」，此刻与玩家同处当前场景、并未离开；玩家却称其「${c.claim}」。必须让${c.name}继续留在当前场景，并由其本人或在场者自然纠正玩家，不得写成不在场 / 已出门 / 没出现。`
+        : `- ${c.name}：实际位于「${c.actual}」，此刻不在当前场景；玩家却称其「${c.claim}」。不得让${c.name}出现、发声或隔空回应，可由在场者纠正玩家。`).join('\n');
+      const res = await llmChat([
+        { role: 'system', content: `你是叙事位置一致性校正器。下面叙事把玩家对角色位置 / 是否在家的错误说法当成了事实，违背权威角色位置表。
+只输出修正后的完整叙事正文，不要解释、不要 JSON、不要位置块、不要标题。
+权威事实与要求：
+${facts}
+要求：
+1. 保留未冲突的情节、氛围与段落，只改写冲突部分。
+2. 实际在场的角色必须仍在当前场景并正常参与，可自然纠正玩家；不得用旁白确认玩家的错误前提。
+3. 实际不在场的角色不得出现在当前场景、不得隔空回应，也不得“刚巧赶到”。
+4. 不得改变任何角色的实际位置，不引入新的秘密或未来信息。` },
+        { role: 'user', content: `玩家行动（其中的位置说法可能是错的，只用于理解场景）：${clampText(actionText, 500)}\n\n原叙事：\n${narrative}` }
+      ], { kind: 'tiandao', story: s, maxTokens: Math.min(2000, Math.max(800, Math.ceil(String(narrative || '').length * 1.6))), temperature: 0.35, stream: false });
+      const parsed = parseLocationBlock(res && res.text || '');
+      const cand = String(parsed.text || '').trim();
+      if (cand && !locationConflictHits(cand, list).length) { out = cand; action = 'rewrite'; }
+    } catch (e) { }
+  }
+  if (!out) {
+    out = fallbackLocationRewrite(narrative, list);
+    action = 'strip';
+  }
+  if (!out) out = narrative;
+  if (typeof dbgEnabled === 'function' && dbgEnabled()) {
+    dbgLog({ type: 'loc_claim_guard', storyId: s.id, action, hits: hits.slice(0, 4), conflicts: list.map(c => ({ name: c.name, actual: c.actual, present: c.present, claim: c.claim })) });
+  }
+  return out;
 }
 
 /* ---------------- 玩家点名的人必须在场 ---------------- */
@@ -612,6 +704,8 @@ async function runRound(s, { actionText, roundId, userMsg, refresh }) {
     const parsed = parseLocationBlock(raw);
     let narrative = parsed.text || raw;
     narrative = governNarrative(s, narrative);
+    const locConflicts = locationClaimConflicts(s, actionText);
+    if (locConflicts.length) narrative = await guardLocationClaims(s, narrative, actionText, locConflicts);
     if (storyModeOn(s)) {
       const reasons = stageDeviationSignals(s, narrative + '\n' + actionText);
       if (reasons.length) markPlanStale(s, reasons);
@@ -940,6 +1034,11 @@ async function generateOpening(s) {
   toast('天道正在编织开场…');
   try {
     await ensureStartLocation(s);
+    // 剧情模式：开场前按当前阶段初始化 NPC 位置，确保开场叙事受当前阶段约束。
+    if (storyModeOn(s)) {
+      const st = currentStage(s);
+      if (st) await ensureStageNpcLocations(s, st, { apply: true, updateSeed: s.messages.length === 0 });
+    }
     // 自定义世界的 NPC 若没有位置，让其中 1-2 个出现在玩家附近
     const preset = PRESETS.find(p => p.id === s.world.presetId);
     if (!preset) {
@@ -1096,77 +1195,98 @@ function npsGroups(s) {
   }
   return groups;
 }
-async function autonomousTick(s) {
+function autonomyCandidates(s) {
+  const playerLoc = s.player.currentLocation || '';
+  return (s.npcs || []).filter(n => {
+    if (!n || !n.name || n.auto) return false;
+    if (!n.currentLocation || isPlaceholderLocation(s, n.currentLocation)) return false;
+    // 玩家不在场（不与该 NPC 同处一地）时才允许后台自主行动。
+    return !sameLocation(n.currentLocation, playerLoc);
+  });
+}
+async function autonomousTick(s, opt) {
+  const o = opt || {};
   if (document.hidden) return;
   if (generating) return;
   if (!hasLLM('character', s) && !hasLLM('tiandao', s)) return;
   if (s.instance.timeStatus !== 'running') return;
-  if ((s.instance._pendingAuto || 0) < AUTONOMY_MIN) return;
-  const groups = npsGroups(s);
-  const locs = Object.keys(groups);
-  if (!locs.length) { s.instance._pendingAuto = 0; return; }
-
-  const playerLoc = s.player.currentLocation;
-  let candidates = locs.slice();
-  // 玩家所在位置 30% 概率触发，避免抢戏
-  candidates = candidates.filter(loc => {
-    if (!sameLocation(loc, playerLoc)) return true;
-    return Math.random() < 0.3;
-  });
-  if (!candidates.length) { s.instance._pendingAuto = 0; return; }
-  const loc = candidates[Math.floor(Math.random() * candidates.length)];
-  const npc = groups[loc][Math.floor(Math.random() * groups[loc].length)];
-  s.instance._pendingAuto = Math.max(0, (s.instance._pendingAuto || 0) - AUTONOMY_MIN);
-  if (!npc) return;
-
-  const sceneNPCsList = s.npcs.filter(n => sameLocation(n.currentLocation, loc) && n.id !== npc.id);
+  const now = nowTs();
+  const nextAt = Number(s.instance._autoNextAt) || 0;
+  // tick 调度按现实 1 分钟节拍（scheduled）；直接调用保留旧 _pendingAuto 兼容，供测试与旧存档使用。
+  if (o.scheduled) {
+    if (now < nextAt) return;
+  } else if ((s.instance._pendingAuto || 0) < AUTONOMY_MIN) {
+    return;
+  }
+  if (s._autoBusy) return;
+  s._autoBusy = true;
   try {
-    const p = autonomousSystemPrompt(s, npc, sceneNPCsList);
-    const res = await llmChat([{ role: 'system', content: p.system }, { role: 'user', content: p.user }],
-      { kind: 'character', story: s, maxTokens: 700, temperature: 0.85, stream: false });
-    const parsed = parseLocationBlock(res.text || '');
-    let text = sanitizeAutonomousText(parsed.text || '');
-    if (!text) return;
-    text = governNarrative(s, text);
-    text = sanitizeAutonomousText(text);
-    if (!text) return;
-    const wasPlaceholder = isPlaceholderLocation(s, npc.currentLocation);
-    if (parsed.location && (parsed.moved || wasPlaceholder)) {
-      const newLoc = await resolveLocation(s, parsed.location, text, !!parsed.moved, npc.currentLocation);
-      if (newLoc) npc.currentLocation = newLoc;
-    }
-    const roundId = uid('r');
-    if (dbgEnabled()) dbgLog({ type: 'auto', storyId: s.id, roundId, npc: npc.name, location: npc.currentLocation || loc, len: text.length, head: dbgRedact(text, 200) });
-    const entry = {
-      id: uid('auto'), npcId: npc.id, speaker: npc.name, text,
-      location: npc.currentLocation || loc, time: s.instance.currentTime, ts: nowTs(), roundId
-    };
-    if (!Array.isArray(s.autoLog)) s.autoLog = [];
-    s.autoLog.push(entry);
-    if (s.autoLog.length > 20) s.autoLog = s.autoLog.slice(-20);
-    addL1(s, roundId, npc.id, `你${clampText(text, 100)}`);
-    // 后台自主行为不写入玩家 L1 / 前台 messages，也不触发对话界面渲染；
-    // 若判定为世界级事件，judgeSignificance 会写入事件簿，由玩家在世界事件簿查看。
-    extractMemories(s, text, `${npc.name}在无人推动时自行行动。`, [npc.id], roundId, entry.id, {
-      noPlayer: true,
-      background: true,
-      location: npc.currentLocation || loc,
-      local: () => [{
-        charId: npc.id, type: 'episodic', time: s.instance.currentTime, location: npc.currentLocation || loc,
-        people: sceneNPCsList.map(n => n.name), event: clampText(text.replace(/\s+/g, ' '), 200),
-        importance: /死|杀|血|断|毁|真相|秘密|突破|背叛|盟|宣战|陨落/.test(text) ? 8 : 3,
-        roundId, stageId: storyModeOn(s) ? s.story.stageId : ''
-      }]
-    }).then(() => {
+    const candidates = autonomyCandidates(s);
+    if (!candidates.length) {
+      // 没有「玩家不在场」的 NPC：本轮不行动，但仍消耗这个现实分钟节拍。
+      s.instance._autoNextAt = now + AUTONOMY_REAL_MS;
+      s.instance._pendingAuto = 0;
       saveDB();
-      if (s.id === DB.activeId) renderRight();
-    }).catch(() => { });
-    judgeSignificance(s, text, 'NPC 自主行为', roundId).then(ev => {
-      if (ev) { saveDB(); if (s.id === DB.activeId) renderRight(); }
-    }).catch(() => { });
-    s.updatedAt = nowTs();
-    saveDB();
-  } catch (e) { }
+      return;
+    }
+    // 记录下一次节拍并清掉旧世界分钟计数，保证现实 1 分钟一次。
+    s.instance._autoNextAt = now + AUTONOMY_REAL_MS;
+    s.instance._pendingAuto = Math.max(0, (s.instance._pendingAuto || 0) - AUTONOMY_MIN);
+    const cursor = Math.max(0, Number(s.instance._autoCursor) || 0);
+    const npc = candidates[cursor % candidates.length];
+    s.instance._autoCursor = (cursor + 1) % Math.max(1, candidates.length);
+    const loc = npc.currentLocation;
+    const sceneNPCsList = s.npcs.filter(n => n && n.id !== npc.id && n.currentLocation && sameLocation(n.currentLocation, loc));
+    try {
+      const p = autonomousSystemPrompt(s, npc, sceneNPCsList);
+      const res = await llmChat([{ role: 'system', content: p.system }, { role: 'user', content: p.user }],
+        { kind: 'character', story: s, maxTokens: 700, temperature: 0.85, stream: false });
+      const parsed = parseLocationBlock(res.text || '');
+      let text = sanitizeAutonomousText(parsed.text || '');
+      if (!text) return;
+      text = governNarrative(s, text);
+      text = sanitizeAutonomousText(text);
+      if (!text) return;
+      const wasPlaceholder = isPlaceholderLocation(s, npc.currentLocation);
+      if (parsed.location && (parsed.moved || wasPlaceholder)) {
+        const newLoc = await resolveLocation(s, parsed.location, text, !!parsed.moved, npc.currentLocation);
+        if (newLoc) npc.currentLocation = newLoc;
+      }
+      const roundId = uid('r');
+      if (dbgEnabled()) dbgLog({ type: 'auto', storyId: s.id, roundId, npc: npc.name, location: npc.currentLocation || loc, len: text.length, head: dbgRedact(text, 200) });
+      const entry = {
+        id: uid('auto'), npcId: npc.id, speaker: npc.name, text,
+        location: npc.currentLocation || loc, time: s.instance.currentTime, ts: nowTs(), roundId
+      };
+      if (!Array.isArray(s.autoLog)) s.autoLog = [];
+      s.autoLog.push(entry);
+      if (s.autoLog.length > 20) s.autoLog = s.autoLog.slice(-20);
+      addL1(s, roundId, npc.id, `你${clampText(text, 100)}`);
+      // 后台自主行为不写入玩家 L1 / 前台 messages，也不触发对话界面渲染；
+      // 若判定为世界级事件，judgeSignificance 会写入事件簿，由玩家在世界事件簿查看。
+      extractMemories(s, text, `${npc.name}在无人推动时自行行动。`, [npc.id], roundId, entry.id, {
+        noPlayer: true,
+        background: true,
+        location: npc.currentLocation || loc,
+        local: () => [{
+          charId: npc.id, type: 'episodic', time: s.instance.currentTime, location: npc.currentLocation || loc,
+          people: sceneNPCsList.map(n => n.name), event: clampText(text.replace(/\s+/g, ' '), 200),
+          importance: /死|杀|血|断|毁|真相|秘密|突破|背叛|盟|宣战|陨落/.test(text) ? 8 : 3,
+          roundId, stageId: storyModeOn(s) ? s.story.stageId : ''
+        }]
+      }).then(() => {
+        saveDB();
+        if (s.id === DB.activeId) renderRight();
+      }).catch(() => { });
+      judgeSignificance(s, text, 'NPC 自主行为', roundId).then(ev => {
+        if (ev) { saveDB(); if (s.id === DB.activeId) renderRight(); }
+      }).catch(() => { });
+      s.updatedAt = nowTs();
+      saveDB();
+    } catch (e) { }
+  } finally {
+    s._autoBusy = false;
+  }
 }
 async function offlineFill(s) {
   if (s.instance.timeStatus !== 'running') return;
@@ -1214,7 +1334,8 @@ function tick() {
   }
   const s0 = activeStory();
   const running = !!s0 && s0.instance.timeStatus === 'running';
-  const due = running && ((s0.instance._pendingAuto || 0) >= AUTONOMY_MIN || (s0.instance._eventClock || 0) >= 360);
+  const autoDue = running && now >= (Number(s0.instance._autoNextAt) || 0);
+  const due = running && (autoDue || (s0.instance._eventClock || 0) >= 360);
   if (changed || due) {
     saveDB();
     const s = s0;
@@ -1224,7 +1345,7 @@ function tick() {
       if (s.instance.timeStatus === 'running') {
         offlineFill(s).catch(() => { });
         if (s.id === DB.activeId && !generating) {
-          autonomousTick(s).catch(() => { });
+          if (autoDue) autonomousTick(s, { scheduled: true }).catch(() => { });
           maybeNaturalEvent(s).catch(() => { });
           maybeAdvanceStage(s).catch(() => { });
         }
@@ -1233,9 +1354,19 @@ function tick() {
   }
 }
 let TICK_TIMER = null;
+let AUTO_TIMER = null;
+/* 自主行动按现实 1 分钟节拍到期，独立于 30 秒一次的世界时间 tick；
+   5 秒检查一次只为减少定时误差，不写库、不推进世界时间。 */
+function autoTickOnly() {
+  const s = activeStory();
+  if (!s || s.instance.timeStatus !== 'running' || generating) return;
+  if (nowTs() >= (Number(s.instance._autoNextAt) || 0)) autonomousTick(s, { scheduled: true }).catch(() => { });
+}
 function startTick() {
   if (TICK_TIMER) clearInterval(TICK_TIMER);
   TICK_TIMER = setInterval(tick, TICK_MS);
+  if (AUTO_TIMER) clearInterval(AUTO_TIMER);
+  AUTO_TIMER = setInterval(autoTickOnly, 5000);
 }
 
 /* ---------------- 记忆巩固 ---------------- */

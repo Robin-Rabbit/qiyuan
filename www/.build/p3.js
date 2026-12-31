@@ -371,7 +371,61 @@ function npcLocationRoster(s) {
   });
   return rows.length ? rows.join('\n') : '（暂无已建档 NPC）';
 }
-/** 玩家本回合点名的角色 → 实际位置；用于纠正玩家记错的去向。 */
+/** 找出玩家本回合对角色位置 / 是否在场做出的、与实际状态冲突的断言。
+    例：实际在场的 NPC 被玩家说成“不在家”，或实际不在场的 NPC 被说成“就在这里”。 */
+function locationClaimConflicts(s, text) {
+  const t = String(text || '');
+  if (!t) return [];
+  const here = s.player.currentLocation || '';
+  const awayRe = /(不在家|没在家|不在屋里|不在房中|不在房里|不在客栈|不在店|不在院|不在这里|不在此处|不在场|不在|没在|人不在|出去了|出去|外出|出门了|离开了|走了|还没回来|没回来|没有回来|跑了|去了(?!哪)|回了老家)/;
+  const emptyRe = /(空无一人|空荡荡|不见人影|不见一个人|没有半个人影|只有你(?:一)?人|只剩你(?:一)?人|屋里没人|家中无人|一个人也没有)/;
+  const presentRe = /(在家|在屋里|在房中|在房里|在客栈|在店里|在这里|就在(?:这儿|这里|家中|屋里)|正待(?:在|着)|待在)/;
+  const selfSubjectRe = /^\s*(?:我|你|咱们|我们|你们)/;
+  const pronounRe = /(?:^|[，,\s])(?:他|她|它|对方|那人|这人|此人)(?!们)/;
+  const npcs = (s.npcs || []).filter(n => n && n.name && !n.auto && n.currentLocation && !isPlaceholderLocation(s, n.currentLocation));
+  if (!npcs.length) return [];
+  const sentences = t.split(/[。！？!?；;\n]+/).filter(x => x.trim());
+  const records = [];
+  let lastNamed = '';
+  for (const sentence of sentences) {
+    for (const raw of sentence.split(/[，,]/)) {
+      const c = raw.trim();
+      if (!c) continue;
+      const named = npcs.filter(n => c.includes(n.name));
+      const rec = { c, direct: named.map(n => n.id), pronounOwner: '' };
+      if (named.length) lastNamed = named[named.length - 1].id;
+      else if (!selfSubjectRe.test(c) && pronounRe.test(c) && lastNamed) rec.pronounOwner = lastNamed;
+      records.push(rec);
+    }
+  }
+  const out = [];
+  const seen = new Set();
+  for (const n of npcs) {
+    if (seen.has(n.id)) continue;
+    const present = sameLocation(n.currentLocation, here);
+    let active = false, claimAway = false, claimPresent = false;
+    for (const rec of records) {
+      const hasDirect = rec.direct.includes(n.id);
+      if (hasDirect) active = true;
+      else if (rec.direct.length) active = false;
+      else if (selfSubjectRe.test(rec.c)) active = false;
+      if (rec.pronounOwner && rec.pronounOwner !== n.id) active = false;
+      const target = hasDirect || active || rec.pronounOwner === n.id;
+      if (!target) continue;
+      if (awayRe.test(rec.c) || emptyRe.test(rec.c)) claimAway = true;
+      else if (presentRe.test(rec.c)) claimPresent = true;
+    }
+    if (claimAway && present) {
+      seen.add(n.id);
+      out.push({ id: n.id, name: n.name, actual: n.currentLocation, present: true, claim: '不在场或已离开' });
+    } else if (claimPresent && !claimAway && !present) {
+      seen.add(n.id);
+      out.push({ id: n.id, name: n.name, actual: n.currentLocation, present: false, claim: '当前在场' });
+    }
+  }
+  return out;
+}
+/** 玩家本回合点名的角色 → 实际位置；用于纠正玩家记错的去向或“不在家”等错误陈述。 */
 function mentionedNPCFacts(s, text) {
   const t = String(text || '');
   const here = s.player.currentLocation || '';
@@ -379,13 +433,25 @@ function mentionedNPCFacts(s, text) {
     const known = n.currentLocation && !isPlaceholderLocation(s, n.currentLocation);
     const loc = known ? n.currentLocation : '未知';
     const present = known && sameLocation(n.currentLocation, here);
-    return `- ${n.name}：实际位于「${loc}」，${present ? '当前在场' : '当前不在场'}${present ? '' : '；不得让他/她出现在当前场景或隔空回应'}。`;
+    return `- ${n.name}：实际位于「${loc}」，${present ? '当前在场（与玩家同处一处）' : '当前不在场'}${present ? '' : '；不得让他/她出现在当前场景、隔空回应或“刚巧赶到”'}。`;
   });
   if (!rows.length) return '';
-  return `\n【系统事实 · 玩家本回合提到的角色】\n${rows.join('\n')}\n玩家的说法可能是记错、听说或猜测；以上为权威事实，冲突时一律以此为准。\n`;
+  const conflicts = locationClaimConflicts(s, t);
+  let conflictText = '';
+  if (conflicts.length) {
+    conflictText = '\n【位置冲突警示 · 必须遵守】\n玩家本回合对以下角色的位置陈述与权威事实冲突：\n' + conflicts.map(c => {
+      if (c.present) {
+        return `- ${c.name}：玩家称其「${c.claim}」，但实际位于「${c.actual}」，此刻就在当前场景、并未离开。这只是玩家的记错、误传或试探，不是世界事实。不得写成他/她不在场、已出门、没出现或“果然不在”，必须让其继续留在当前场景；可由该角色本人或在场者自然纠正玩家。`;
+      }
+      return `- ${c.name}：玩家称其「${c.claim}」，但实际位于「${c.actual}」，此刻不在当前场景。不得让其出现、隔空回应或被“叫来”，可由在场者自然纠正玩家。`;
+    }).join('\n');
+  }
+  return `\n【系统事实 · 玩家本回合提到的角色】\n${rows.join('\n')}\n玩家的说法可能是记错、听说、猜测或试探；以上为权威事实，冲突时一律以此为准。${conflictText ? conflictText + '\n' : ''}\n`;
 }
 const LOCATION_CLAIM_RULE = `【位置与错误陈述 · 必须遵守】
 - 上方「角色位置表」是唯一权威。玩家关于他人所在地的陈述可能是记错、听说、猜测或试探，绝不能据此修改任何角色的位置。
+- 玩家行动里断言某角色“不在家”“不在这里”“已经出门”或“去了别处”时，这只是玩家的认知或试探，绝不构成世界事实；不得把实际在场的角色写成不在家、离开或没出现，也不得把实际不在场者写成在场。
+- 不得用旁白确认玩家的错误前提（如“他果然不在家”“屋里空无一人”）；实际在场的角色必须继续留在当前场景并正常参与。
 - 玩家说错时，不得让不在场者出现在当前场景，也不得让其隔空回话或「刚巧赶到」。
 - 场上有其他角色时，让其中一人自然地纠正玩家（例如「你记错了吧？他今日根本没去那儿」），并可顺带说出位置表里的实际地点；无人时，可写玩家自己反应过来（自语），或写玩家尚未察觉，但叙述本身不得确认其错误说法。
 - 只有玩家本人明确动身时，才可写玩家位置变化；回忆、询问、转述他人的去向不算移动。`;
@@ -495,7 +561,7 @@ ${charProfile(npc, '')}
 【2.1 · 你的位置（既定事实）】
 你现在位于「${npc.currentLocation || '未知'}」。这是事实，不因玩家的说法而改变。
 地理层级规范：${locationSchema(s)}
-
+${mentionedNPCFacts(s, actionText)}
 【3 · 世界规则与地理】
 （见【1 · 世界设定】，已完整注入，避免重复）
 
@@ -662,6 +728,9 @@ ${s.instance.currentTime}
 【当前同场景角色】
 ${others}
 
+【玩家是否在场】
+${sameLocation(s.player.currentLocation, npc.currentLocation) ? '玩家当前与你同处一处。' : '玩家当前不在你身边，不知道你此刻在做什么；不要与玩家对话，也不要让玩家出现在你的行动里。'}
+
 【你的工作记忆 L1】
 ${l1Block(s, npc.id, 5)}
 
@@ -809,10 +878,18 @@ ${charProfile(s.player, '')}
 【玩家当前位置】
 ${s.player.currentLocation || '尚未定位'}
 
+【角色位置表 · 权威】
+${npcLocationRoster(s)}
+
 【要求】
 1. 3-4 段、约 350-600 字；从玩家当前位置的具体感官细节切入。
-2. 至少让一个同场景 NPC 自然出现并有一句台词或动作；不要介绍所有人。
-3. 不替玩家做决定，不输出选项。结尾留一个可行动的钩子。
+2. 若角色位置表中存在当前在场（与玩家同场景）的已建档 NPC，至少让其中一位自然出现并有一句台词或动作；不要介绍所有人。
+3. 当前不在场的角色不得出现在本场景，也不得被写成已经来到玩家身边或隔空回应。
+4. 若同场景没有已建档 NPC，可写环境与不建档的临时次要角色，但不得凭空让位置表中的不在场角色登场。
+5. 角色位置表是当前世界实例的真实状态，受当前剧情阶段与角色位置约束；不得改写、忽略或凭空调整任何已建档角色的位置。
+6. 不替玩家做决定，不输出选项。结尾留一个可行动的钩子。
+
+${LOCATION_CLAIM_RULE}
 
 ${locationBlockInstruction(s, s.player.currentLocation)}`,
     user: '请写出玩家进入世界后的开场。'
@@ -970,6 +1047,12 @@ function advanceStage(s, opt) {
   s.story.stageId = target.id;
   s.story.stageEnteredAt = s.instance.currentTime;
   s.story.planStatus = 'ok';
+  const targetStage = stageById(s, target.id) || target;
+  if (targetStage && Array.isArray(targetStage.npcLocations) && targetStage.npcLocations.length) {
+    applyStageNpcLocations(s, targetStage, { updateSeed: false });
+  } else if (targetStage && hasLLM('tiandao', s)) {
+    ensureStageNpcLocations(s, targetStage, { apply: true, updateSeed: false }).catch(() => { });
+  }
   s.messages.push({
     id: uid('m'), role: 'system', kind: 'stage',
     text: `阶段推进：第${cur.order}阶段「${cur.name}」→ 第${target.order}阶段「${target.name}」`,
@@ -992,6 +1075,7 @@ async function maybeAdvanceStage(s, force) {
   if (nxt.detailStatus !== 'detailed' && hasLLM('tiandao', s)) {
     try { await detailStage(s, nxt.id); } catch (e) { }
   }
+  try { await ensureStageNpcLocations(s, nxt, { apply: false }); } catch (e) { }
   const ok = advanceStage(s, { to: nxt.id, force: true });
   if (ok) recheckArcConsistency(s).catch(() => { });
   return ok;
@@ -1015,6 +1099,7 @@ function offerStageAdvance(s) {
         if (nx.detailStatus !== 'detailed' && hasLLM('tiandao', s)) {
           try { toast('正在细化下一阶段…'); await detailStage(s, nx.id); } catch (e) { }
         }
+        try { await ensureStageNpcLocations(s, nx, { apply: false }); } catch (e) { }
         advanceStage(s, { to: nx.id, force: true });
         renderAll();
         recheckArcConsistency(s).then(() => { if (s.id === DB.activeId) { renderLeft(); renderRight(); } }).catch(() => { });
@@ -1182,6 +1267,7 @@ function arcSkeletonPrompt(s, audit, requirement) {
         "forbidden": ["现阶段不可理解或不可知道的事"], "rumors": ["可能是错的传闻"]
       },
       "cast": { "allowed_tiers": ["可出场层级"], "forbidden": ["本阶段不得直接出场的角色/势力"] },
+      "npc_locations": [ { "name": "已有角色姓名", "location": "该角色在本阶段开始时的完整地理位置（符合地理层级）" } ],
       "world_events": [ { "title": "事件名", "when": "第 10–20 日", "trigger": "触发方式", "importance": 6 } ],
       "forbidden_terms": ["一旦出现就会剧透的具体词"]
     }
@@ -1189,6 +1275,7 @@ function arcSkeletonPrompt(s, audit, requirement) {
 }
 硬性要求：
 - 只写骨架，不要写 setting_delta、growth、reveals；这些会在后续「细化」时补齐。
+- 每个阶段必须给出 1–3 位关键已有 NPC 在本阶段开始时的 npc_locations（姓名 + 完整地理位置），必须与该阶段 summary 的角色所在位置一致，并符合该阶段可及地理；不得虚构新角色作为常驻 NPC。
 - 第一阶段必须贴合玩家当前身份与已知信息，不得出现后期真相。
 - 认知边界逐阶段放宽：境界、阶层、地理、势力、人际五个轴都要写。
 - forbidden_terms 要具体（人名、地名、术语），不要写抽象描述。
@@ -1215,6 +1302,7 @@ function stageDetailPrompt(s, st) {
 - setting_delta 给出 3–6 条本阶段专属设定。
 - world_events 给出 2–4 个本阶段可能发生的大事，含触发方式。
 - growth 给出玩家与 1–3 位关键 NPC 的预期节点（软规划）。
+- npc_locations 给出 1–3 位关键已有 NPC 在本阶段开始时的完整地理位置（name + location），必须与 summary、setting_delta、cognition.geography 一致；若角色位置随阶段变化，按本阶段开始时重写，位置必须使用完整地理层级。
 - cognition 五轴写清楚，forbidden 至少 3 条。
 - forbidden_terms 给出 3–8 个具体禁忌词。
 - 不得与已发生事实冲突。
@@ -1235,7 +1323,7 @@ function arcCheckPrompt(s) {
     system: `你是剧情规划器的「一致性校对」模块。检查阶段之间、阶段与玩家档案之间是否有矛盾或剧透风险。
 只输出 JSON：
 {"ok": true/false, "issues": [{"stage":"阶段名","problem":"问题","fix":"建议修正"}]}
-只报真正的问题：未来信息漏进早期阶段、成长节点与角色档案冲突、事件与时间线冲突、认知边界跳级。没有就 ok=true、issues=[]。`,
+只报真正的问题：未来信息漏进早期阶段、成长节点与角色档案冲突、事件与时间线冲突、认知边界跳级、npc_locations 与阶段摘要 / 角色身份 / 地理层级矛盾。没有就 ok=true、issues=[]。`,
     user: `玩家档案：${charProfile(s.player, '')}
 阶段规划：
 ${JSON.stringify((s.world.storyArc || {}).stages || [], null, 2)}`
@@ -1526,11 +1614,99 @@ async function planStoryArc(s, opt) {
   return arc;
 }
 
+function stageNpcLocationsBrief(st) {
+  const rows = (st && Array.isArray(st.npcLocations)) ? st.npcLocations : [];
+  return rows.length ? rows.map(x => `- ${x.name}：${x.location}`).join('\n') : '（无）';
+}
+function stageLocationsText(st) {
+  const rows = (st && Array.isArray(st.npcLocations)) ? st.npcLocations : [];
+  return rows.map(x => `${x.name} | ${x.location}`).join('\n');
+}
+/** 把阶段定义中的角色起始位置写入当前世界实例；只在进入阶段 / 初始化实例时调用。 */
+function applyStageNpcLocations(s, stage, opt) {
+  if (!s || !stage) return [];
+  const o = opt || {};
+  const rows = Array.isArray(stage.npcLocations) ? stage.npcLocations : [];
+  const applied = [];
+  for (const row of rows) {
+    if (!row || !row.name || !row.location) continue;
+    const name = String(row.name).trim();
+    const loc = normalizeLocation(row.location);
+    if (!loc || isPlaceholderLocation(s, loc)) continue;
+    const npc = (s.npcs || []).find(n => n && !n.auto && String(n.name || '').trim() === name)
+      || (s.npcs || []).find(n => n && !n.auto && n.name && (n.name.includes(name) || name.includes(n.name)));
+    if (!npc) continue;
+    npc.currentLocation = loc;
+    applied.push({ id: npc.id, name: npc.name, location: loc });
+    if (o.updateSeed && s.seed && s.seed.npcLocations) s.seed.npcLocations[npc.id] = loc;
+  }
+  if (applied.length && typeof dbgEnabled === 'function' && dbgEnabled()) {
+    dbgLog({ type: 'stage_locations', storyId: s.id, stageId: stage.id, applied });
+  }
+  return applied;
+}
+function stageLocationPrompt(s, st) {
+  const npcs = (s.npcs || []).filter(n => n && !n.auto).slice(0, 24).map(n =>
+    `- ${n.name}（${n.occupation || '身份未定'}）：档案位置「${n.currentLocation || '未知'}」`).join('\n') || '（无）';
+  const delta = (st.settingDelta || []).filter(d => d.visibility !== 'hidden')
+    .map(d => `- ${d.path}：${d.value}`).join('\n') || '（无）';
+  const geo = (st.cognition && st.cognition.geography) || [];
+  return {
+    system: `你是剧情规划器的「阶段角色位置」模块。请根据当前阶段，决定已有 NPC 在该阶段开始时的具体位置。
+只输出一个 JSON 对象，不要 Markdown、不要解释：
+{"npc_locations":[{"name":"已有角色姓名","location":"完整地理层级"}]}
+要求：
+- 只能使用「已有角色」中出现的姓名，不得虚构新角色；选 1–3 位与本阶段最相关的 NPC。
+- 位置必须符合世界地理层级「${locationSchema(s)}」，并与阶段摘要、设定增量、可及地理一致；不得出现在本阶段尚未可及或已被禁止出场的地点。
+- 若阶段摘要表明某角色与玩家同处 / 在客栈 / 在家中，就写出对应的完整地点；若该角色本阶段在别处，也给出合理完整地点。
+- 只输出 JSON。`,
+    user: `世界：${s.world.name}
+世界地理层级：${locationSchema(s)}
+玩家角色：${s.player.name}（${s.player.occupation || '身份未定'}）；当前位置：${s.player.currentLocation || '未知'}
+当前世界时间：${s.instance.currentTime}
+
+阶段：第 ${st.order} 阶段「${st.name}」
+阶段摘要：${st.summary || '（无）'}
+时间跨度：${st.span || '（未定）'}
+本阶段设定增量：
+${delta}
+可及地理：${geo.join('、') || '（未定）'}
+本阶段不得直接出场：${((st.cast && st.cast.forbidden) || []).join('、') || '（无）'}
+
+已有角色：
+${npcs}`
+  };
+}
+/** 若阶段还没有 npcLocations，用一次规划调用补齐，再写入实例。 */
+async function ensureStageNpcLocations(s, stage, opt) {
+  const o = opt || {};
+  if (!s || !stage) return [];
+  if (!Array.isArray(stage.npcLocations) || !stage.npcLocations.length) {
+    if (hasLLM('tiandao', s)) {
+      try {
+        const p = stageLocationPrompt(s, stage);
+        const res = await llmChat([
+          { role: 'system', content: p.system },
+          { role: 'user', content: p.user }
+        ], { kind: 'tiandao', story: s, maxTokens: 600, temperature: 0.35, stream: false });
+        const j = extractJSON(res.text || '');
+        const rows = normalizeStageNpcLocations(j && (j.npc_locations || j.npcLocations || j));
+        if (rows.length) {
+          stage.npcLocations = rows;
+          if (typeof saveDB === 'function') saveDB();
+        }
+      } catch (e) { }
+    }
+  }
+  if (o.apply === false) return stage.npcLocations || [];
+  return applyStageNpcLocations(s, stage, o);
+}
+
 function priorStagesBrief(stages, budget) {
   const list = stages || [];
   if (!list.length) return '（无；这是第一个阶段）';
   const total = Math.max(1200, Number(budget) || 5000);
-  const parts = list.map(st => `第 ${st.order} 阶段「${st.name}」：${st.summary || ''}\n认知边界：${JSON.stringify(st.cognition || {})}\n出场限制：${JSON.stringify(st.cast || {})}`);
+  const parts = list.map(st => `第 ${st.order} 阶段「${st.name}」：${st.summary || ''}\n认知边界：${JSON.stringify(st.cognition || {})}\n出场限制：${JSON.stringify(st.cast || {})}\nNPC 起始位置：${JSON.stringify(st.npcLocations || [])}`);
   const full = parts.join('\n\n');
   if (full.length <= total) return full;
   const per = Math.max(180, Math.floor(total / parts.length) - 12);
@@ -1556,11 +1732,13 @@ function singleStagePrompt(s, o) {
     "forbidden": ["现阶段不可理解或不可知道的事"], "rumors": ["可能是错的传闻"]
   },
   "cast": { "allowed_tiers": ["可出场层级"], "forbidden": ["本阶段不得直接出场的角色/势力"] },
+  "npc_locations": [ { "name": "已有角色姓名", "location": "该角色在本阶段开始时的完整地理位置（符合地理层级）" } ],
   "world_events": [ { "title": "事件名", "when": "第 10–20 日", "trigger": "触发方式", "importance": 6 } ],
   "forbidden_terms": ["一旦出现就会剧透的具体词"]
 }}
 硬性要求：
 - 只写骨架，不要写 setting_delta、growth、reveals；这些会在后续「细化」时补齐。
+- 必须给出 1–3 位关键已有 NPC 在本阶段开始时的 npc_locations（姓名 + 完整地理位置），与该阶段 summary、cognition.geography 及既往阶段连续；不得虚构新角色作为常驻 NPC。
 - 必须承接「既往阶段」的结束状态，不得与已发生事实矛盾；不得提前写出后续阶段的真相。
 - 玩家对本阶段的明确要求优先级最高；在不违背世界基础设定与既往阶段的前提下尽量满足。
 - 认知边界必须与既往阶段连续，只能逐步放宽，不能跳级。
