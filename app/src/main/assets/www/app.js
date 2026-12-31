@@ -9437,11 +9437,14 @@ function pageUpdate(initial) {
           <button class="pbtn ghost" id="upSkip">跳过此版本</button>
         </div>`;
     } else if (info) {
+      const ahead = compareVersions(cur, info.latest) > 0;
       main = `<div class="update-card">
           <div class="update-ver"><span>当前版本</span><b>v${esc(cur)}</b></div>
-          <div class="update-ver"><span>最新版本</span><b class="ok-text">v${esc(info.latest)}</b></div>
+          <div class="update-ver"><span>${ahead ? 'GitHub 最新发布' : '最新版本'}</span><b class="${ahead ? '' : 'ok-text'}">v${esc(info.latest)}</b></div>
         </div>
-        <div class="stage-plan-msg">已是最新版本。</div>
+        <div class="stage-plan-msg">${ahead
+          ? `当前版本高于 GitHub 最新发布版本（v${esc(info.latest)}），无需更新。`
+          : '已是最新版本。'}</div>
         <div class="update-actions">
           <button class="pbtn ghost" id="upCheck">重新检查</button>
           <button class="pbtn ghost" id="upPage">在浏览器打开 Releases</button>

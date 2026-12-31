@@ -1,0 +1,1 @@
+0.1.7: off-screen NPC autonomy now runs once per real minute in the background; story stages carry authoritative NPC start locations; narratives correct wrong player claims about NPC positions; three new light warm themes; clearer update-page version wording.
